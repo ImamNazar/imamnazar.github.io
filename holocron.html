@@ -9,11 +9,12 @@
   <link rel="icon" type="image/png" href="assets/images/tabicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Cinzel:wght@400;500;700&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Cinzel:wght@400;500;700;900&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/css/holocron.css" />
 </head>
-<body data-section="intro">
+<body data-section="intro" data-faction="rebel">
 
+  <!-- AMBIENT LAYERS -->
   <div class="saber-cursor" aria-hidden="true">
     <div class="saber-cursor__hilt"></div>
     <div class="saber-cursor__blade"></div>
@@ -23,7 +24,10 @@
     <canvas id="hyper-canvas"></canvas>
   </div>
 
+  <div class="nebula" aria-hidden="true"></div>
   <canvas id="starfield" aria-hidden="true"></canvas>
+  <div class="grid-floor" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
 
   <div class="tie-flyby" aria-hidden="true">
     <svg viewBox="0 0 200 80" xmlns="http://www.w3.org/2000/svg">
@@ -65,12 +69,9 @@
       <line x1="135" y1="115" x2="135" y2="155" stroke="#2a2a32" stroke-width="0.4"/>
       <circle cx="135" cy="135" r="6" fill="#0a0a10"/>
       <g fill="#1a1a22" opacity="0.5">
-        <circle cx="240" cy="100" r="1.5"/>
-        <circle cx="280" cy="140" r="1.2"/>
-        <circle cx="310" cy="220" r="1.5"/>
-        <circle cx="260" cy="260" r="1"/>
-        <circle cx="180" cy="290" r="1.2"/>
-        <circle cx="100" cy="240" r="1"/>
+        <circle cx="240" cy="100" r="1.5"/><circle cx="280" cy="140" r="1.2"/>
+        <circle cx="310" cy="220" r="1.5"/><circle cx="260" cy="260" r="1"/>
+        <circle cx="180" cy="290" r="1.2"/><circle cx="100" cy="240" r="1"/>
         <circle cx="80" cy="200" r="1.2"/>
       </g>
       <g stroke="#1a1a22" stroke-width="0.4" fill="none" opacity="0.5">
@@ -83,14 +84,27 @@
     </svg>
   </div>
 
+  <!-- TOP HUD BAR -->
   <header class="hud">
     <div class="hud__left">
       <span class="hud__dot"></span>
-      <span class="hud__label">TRANSMISSION&nbsp;▸&nbsp;DECRYPTED</span>
+      <span class="hud__label">TRANSMISSION&nbsp;&#9656;&nbsp;DECRYPTED</span>
       <span class="hud__sep">|</span>
       <span class="hud__meta">STARDATE&nbsp;2026.05</span>
+      <span class="hud__sep hud__sep--hide">|</span>
+      <span class="hud__meta hud__meta--hide" id="hud-coords">SECTOR&nbsp;&mdash;&nbsp;&middot;&nbsp;&mdash;</span>
     </div>
     <div class="hud__right">
+      <div class="faction-toggle" role="group" aria-label="Choose your allegiance">
+        <button class="faction-btn is-active" data-faction="rebel" aria-pressed="true">
+          <span class="faction-btn__glyph faction-btn__glyph--rebel" aria-hidden="true"></span>
+          <span class="faction-btn__txt">REBEL</span>
+        </button>
+        <button class="faction-btn" data-faction="empire" aria-pressed="false">
+          <span class="faction-btn__glyph faction-btn__glyph--empire" aria-hidden="true"></span>
+          <span class="faction-btn__txt">EMPIRE</span>
+        </button>
+      </div>
       <button class="hud__sound" id="sound-toggle" aria-label="Toggle ambient sound" aria-pressed="false">
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5">
           <path d="M2 6h2l3-2v8L4 10H2V6z"/>
@@ -99,10 +113,21 @@
         </svg>
         <span class="hud__sound-label">SOUND</span>
       </button>
-      <a href="index.html" class="hud__exit">◂&nbsp;OFFICIAL&nbsp;CHANNEL</a>
+      <a href="index.html" class="hud__exit">&#9666;&nbsp;OFFICIAL&nbsp;CHANNEL</a>
     </div>
   </header>
 
+  <!-- SIDE RAIL -->
+  <nav class="rail" aria-label="Section navigation">
+    <a href="#identity" class="rail__node" data-label="IDENTITY"><span class="rail__tick"></span></a>
+    <a href="#archives" class="rail__node" data-label="ARCHIVES"><span class="rail__tick"></span></a>
+    <a href="#missions" class="rail__node" data-label="MISSIONS"><span class="rail__tick"></span></a>
+    <a href="#training" class="rail__node" data-label="TRAINING"><span class="rail__tick"></span></a>
+    <a href="#comms" class="rail__node" data-label="COMMS"><span class="rail__tick"></span></a>
+    <span class="rail__line"><span class="rail__fill" id="rail-fill"></span></span>
+  </nav>
+
+  <!-- R2 DROID -->
   <button class="droid" id="droid" aria-label="Scroll to top">
     <svg viewBox="0 0 60 80" xmlns="http://www.w3.org/2000/svg">
       <rect x="10" y="35" width="40" height="40" fill="#e6e6e6" stroke="#b0b0b0" stroke-width="0.8" rx="2"/>
@@ -125,11 +150,22 @@
 
   <main>
 
+    <!-- INTRO -->
     <section class="intro" aria-label="Opening" data-section="intro">
+      <div class="intro__frame" aria-hidden="true">
+        <span class="corner corner--tl"></span><span class="corner corner--tr"></span>
+        <span class="corner corner--bl"></span><span class="corner corner--br"></span>
+      </div>
+      <p class="intro__boot" aria-hidden="true">
+        <span class="boot-line">&gt; HOLONET LINK ESTABLISHED</span>
+        <span class="boot-line">&gt; DECRYPTING ARCHIVE&hellip; <b>OK</b></span>
+        <span class="boot-line">&gt; CLEARANCE: <b>GUEST</b> &middot; RENDERING</span>
+      </p>
       <p class="long-ago">A long time ago, in a tropical island<br>far, far away&hellip;</p>
-      <p class="intro__hint">▾&nbsp; scroll to begin transmission</p>
+      <p class="intro__hint">&#9662;&nbsp; scroll to begin transmission</p>
     </section>
 
+    <!-- CRAWL -->
     <section class="crawl" aria-label="Opening crawl" data-section="crawl">
       <div class="crawl__sky">
         <div class="crawl__content">
@@ -144,58 +180,75 @@
       </div>
     </section>
 
-    <section class="identity" aria-label="Identity" data-section="identity">
-      <div class="holo-projector" aria-hidden="true">
-        <div class="holo-projector__base"></div>
-        <div class="holo-projector__beam"></div>
-      </div>
-      <div class="holo-content">
-        <p class="identity__tag"><span class="dot"></span>INCOMING&nbsp;TRANSMISSION&nbsp;▸&nbsp;IDENTITY&nbsp;CONFIRMED</p>
-        <h2 class="identity__name">
-          <span class="glitch" data-text="MOHAMED IMAM">MOHAMED&nbsp;IMAM</span>
-          <span class="identity__name-sub">MOHAMED&nbsp;NAZAR</span>
-        </h2>
-        <p class="identity__role">
-          Apprentice Technician&nbsp;·&nbsp;IT&nbsp;Padawan<br>
-          Bachelor of Information Technology · RMIT University · Class of 2026
-        </p>
-        <div class="identity__links">
-          <a href="https://github.com/ImamNazar" target="_blank" rel="noopener" class="saber-link" data-saber="blue">
-            <span class="saber-link__hilt"></span>
-            <span class="saber-link__label">GITHUB&nbsp;ARCHIVES</span>
-          </a>
-          <a href="https://www.linkedin.com/in/mohamed-imam-mohamed-nazar-92148b19a" target="_blank" rel="noopener" class="saber-link" data-saber="green">
-            <span class="saber-link__hilt"></span>
-            <span class="saber-link__label">HOLONET&nbsp;PROFILE</span>
-          </a>
-          <a href="mailto:mimammnazar@gmail.com" class="saber-link" data-saber="violet">
-            <span class="saber-link__hilt"></span>
-            <span class="saber-link__label">SUBSPACE&nbsp;COMMS</span>
-          </a>
+    <!-- IDENTITY -->
+    <section class="identity" id="identity" aria-label="Identity" data-section="identity">
+      <div class="holo-panel identity__panel">
+        <div class="holo-panel__scan" aria-hidden="true"></div>
+        <span class="corner corner--tl"></span><span class="corner corner--tr"></span>
+        <span class="corner corner--bl"></span><span class="corner corner--br"></span>
+
+        <div class="holo-projector" aria-hidden="true">
+          <div class="holo-projector__base"></div>
+          <div class="holo-projector__beam"></div>
+        </div>
+
+        <div class="holo-content">
+          <p class="identity__tag"><span class="dot"></span>INCOMING&nbsp;TRANSMISSION&nbsp;&#9656;&nbsp;IDENTITY&nbsp;CONFIRMED</p>
+          <h2 class="identity__name">
+            <span class="glitch" data-text="MOHAMED IMAM">MOHAMED&nbsp;IMAM</span>
+            <span class="identity__name-sub">MOHAMED&nbsp;NAZAR</span>
+          </h2>
+          <p class="identity__role">
+            Apprentice Technician&nbsp;&middot;&nbsp;IT&nbsp;Padawan<br>
+            Bachelor of Information Technology &middot; RMIT University &middot; Class of 2026
+          </p>
+
+          <dl class="idcard" aria-label="Personnel record">
+            <div><dt>ORIGIN</dt><dd>Sri Lanka&nbsp;&rarr;&nbsp;Melbourne</dd></div>
+            <div><dt>DISCIPLINE</dt><dd>Cloud &middot; Linux &middot; Networks</dd></div>
+            <div><dt>STATUS</dt><dd><span class="idcard__live"></span>Seeking deployment</dd></div>
+          </dl>
+
+          <div class="identity__links">
+            <a href="https://github.com/ImamNazar" target="_blank" rel="noopener" class="saber-link" data-saber="blue">
+              <span class="saber-link__hilt"></span>
+              <span class="saber-link__label">GITHUB&nbsp;ARCHIVES</span>
+            </a>
+            <a href="https://www.linkedin.com/in/mohamed-imam-mohamed-nazar-92148b19a" target="_blank" rel="noopener" class="saber-link" data-saber="green">
+              <span class="saber-link__hilt"></span>
+              <span class="saber-link__label">HOLONET&nbsp;PROFILE</span>
+            </a>
+            <a href="mailto:mimammnazar@gmail.com" class="saber-link" data-saber="violet">
+              <span class="saber-link__hilt"></span>
+              <span class="saber-link__label">SUBSPACE&nbsp;COMMS</span>
+            </a>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="archives" aria-label="Technical archives" data-section="archives">
+    <!-- ARCHIVES -->
+    <section class="archives" id="archives" aria-label="Technical archives" data-section="archives">
       <header class="section-head">
-        <span class="section-head__num">§&nbsp;01</span>
+        <span class="section-head__num">&sect;&nbsp;01</span>
         <span class="section-head__label">JEDI&nbsp;ARCHIVES</span>
         <h3 class="section-head__title">Technical capabilities log</h3>
       </header>
 
       <div class="archive-grid">
-        <article class="datum"><span class="datum__corner"></span><span class="datum__glyph">⌬</span><h4 class="datum__h">Cloud&nbsp;&amp;&nbsp;Infrastructure</h4><p class="datum__txt">Multi-AZ AWS environments. VPC, EC2, S3, IAM, RDS, Lambda, CloudWatch, EBS/EFS, ELB/Auto&nbsp;Scaling. Docker, Terraform, Ansible, GitHub Actions. Infrastructure-as-Code from scratch.</p></article>
-        <article class="datum"><span class="datum__corner"></span><span class="datum__glyph">▣</span><h4 class="datum__h">Linux&nbsp;&amp;&nbsp;Servers</h4><p class="datum__txt">Ubuntu administration over SSH. Apache, openssl/TLS, iptables firewalling. Volume mounts, EBS snapshot/restore, EFS shares. Bash, the command line, and the long pause before pressing Enter.</p></article>
-        <article class="datum"><span class="datum__corner"></span><span class="datum__glyph">⟁</span><h4 class="datum__h">Networking</h4><p class="datum__txt">TCP/IP, CIDR subnetting, DNS, routing. Multi-device network design in Cisco Packet Tracer. Site-to-site VPN. Packet analysis across the OSI layers. LAN troubleshooting from the floor up.</p></article>
-        <article class="datum"><span class="datum__corner"></span><span class="datum__glyph">⚙</span><h4 class="datum__h">Hardware&nbsp;&amp;&nbsp;Physical&nbsp;Support</h4><p class="datum__txt">Diagnostics, physical repair, peripheral replacement, workstation builds, cabling, POS terminals, parts &amp; spares rotation. The hands-on side. Near-zero downtime under pressure.</p></article>
-        <article class="datum"><span class="datum__corner"></span><span class="datum__glyph">{ }</span><h4 class="datum__h">Languages&nbsp;&amp;&nbsp;Code</h4><p class="datum__txt">Bash, Python (basic), SQL, JavaScript (ES6+), Java, C#, C++, PHP. Real shipped projects in JavaScript and PHP; scripting Linux and SQL daily.</p></article>
-        <article class="datum"><span class="datum__corner"></span><span class="datum__glyph">◈</span><h4 class="datum__h">Practice</h4><p class="datum__txt">SLA-driven support. Ticket triage and escalation. High-severity ownership. Root-cause analysis. Security best practices. Technical documentation. Speaking plainly to non-technical users.</p></article>
+        <article class="datum" data-saber="blue"><span class="datum__corner"></span><span class="datum__glyph">&#9068;</span><h4 class="datum__h">Cloud&nbsp;&amp;&nbsp;Infrastructure</h4><p class="datum__txt">Multi-AZ AWS environments. VPC, EC2, S3, IAM, RDS, Lambda, CloudWatch, EBS/EFS, ELB/Auto&nbsp;Scaling. Docker, Terraform, Ansible, GitHub Actions. Infrastructure-as-Code from scratch.</p><span class="datum__meter" aria-hidden="true"><i style="--lvl:92%"></i></span></article>
+        <article class="datum" data-saber="green"><span class="datum__corner"></span><span class="datum__glyph">&#9635;</span><h4 class="datum__h">Linux&nbsp;&amp;&nbsp;Servers</h4><p class="datum__txt">Ubuntu administration over SSH. Apache, openssl/TLS, iptables firewalling. Volume mounts, EBS snapshot/restore, EFS shares. Bash, the command line, and the long pause before pressing Enter.</p><span class="datum__meter" aria-hidden="true"><i style="--lvl:88%"></i></span></article>
+        <article class="datum" data-saber="violet"><span class="datum__corner"></span><span class="datum__glyph">&#10177;</span><h4 class="datum__h">Networking</h4><p class="datum__txt">TCP/IP, CIDR subnetting, DNS, routing. Multi-device network design in Cisco Packet Tracer. Site-to-site VPN. Packet analysis across the OSI layers. LAN troubleshooting from the floor up.</p><span class="datum__meter" aria-hidden="true"><i style="--lvl:85%"></i></span></article>
+        <article class="datum" data-saber="amber"><span class="datum__corner"></span><span class="datum__glyph">&#9881;</span><h4 class="datum__h">Hardware&nbsp;&amp;&nbsp;Physical&nbsp;Support</h4><p class="datum__txt">Diagnostics, physical repair, peripheral replacement, workstation builds, cabling, POS terminals, parts &amp; spares rotation. The hands-on side. Near-zero downtime under pressure.</p><span class="datum__meter" aria-hidden="true"><i style="--lvl:90%"></i></span></article>
+        <article class="datum" data-saber="blue"><span class="datum__corner"></span><span class="datum__glyph">{ }</span><h4 class="datum__h">Languages&nbsp;&amp;&nbsp;Code</h4><p class="datum__txt">Bash, Python (basic), SQL, JavaScript (ES6+), Java, C#, C++, PHP. Real shipped projects in JavaScript and PHP; scripting Linux and SQL daily.</p><span class="datum__meter" aria-hidden="true"><i style="--lvl:78%"></i></span></article>
+        <article class="datum" data-saber="green"><span class="datum__corner"></span><span class="datum__glyph">&#9672;</span><h4 class="datum__h">Practice</h4><p class="datum__txt">SLA-driven support. Ticket triage and escalation. High-severity ownership. Root-cause analysis. Security best practices. Technical documentation. Speaking plainly to non-technical users.</p><span class="datum__meter" aria-hidden="true"><i style="--lvl:87%"></i></span></article>
       </div>
     </section>
 
-    <section class="missions" aria-label="Mission log" data-section="missions">
+    <!-- MISSIONS -->
+    <section class="missions" id="missions" aria-label="Mission log" data-section="missions">
       <header class="section-head">
-        <span class="section-head__num">§&nbsp;02</span>
+        <span class="section-head__num">&sect;&nbsp;02</span>
         <span class="section-head__label">MISSION&nbsp;LOG</span>
         <h3 class="section-head__title">Field operations &amp; deployments</h3>
       </header>
@@ -204,7 +257,7 @@
         <aside class="mission__meta">
           <div class="mission__id">MISSION&nbsp;01</div>
           <div class="mission__stardate">STARDATE&nbsp;2024.05</div>
-          <div class="mission__grade">RATING&nbsp;▸&nbsp;HIGH&nbsp;DISTINCTION</div>
+          <div class="mission__grade">RATING&nbsp;&#9656;&nbsp;HIGH&nbsp;DISTINCTION</div>
           <div class="mission__saber" aria-hidden="true"><span class="mission__saber-hilt"></span><span class="mission__saber-blade"></span></div>
         </aside>
         <div class="mission__body">
@@ -224,7 +277,7 @@
         <aside class="mission__meta">
           <div class="mission__id">MISSION&nbsp;02</div>
           <div class="mission__stardate">STARDATE&nbsp;2024.06</div>
-          <div class="mission__grade">RATING&nbsp;▸&nbsp;DISTINCTION</div>
+          <div class="mission__grade">RATING&nbsp;&#9656;&nbsp;DISTINCTION</div>
           <div class="mission__saber" aria-hidden="true"><span class="mission__saber-hilt"></span><span class="mission__saber-blade"></span></div>
         </aside>
         <div class="mission__body">
@@ -242,7 +295,7 @@
         <aside class="mission__meta">
           <div class="mission__id">MISSION&nbsp;03</div>
           <div class="mission__stardate">STARDATE&nbsp;2024.10</div>
-          <div class="mission__grade">RATING&nbsp;▸&nbsp;COMPLETED</div>
+          <div class="mission__grade">RATING&nbsp;&#9656;&nbsp;COMPLETED</div>
           <div class="mission__saber" aria-hidden="true"><span class="mission__saber-hilt"></span><span class="mission__saber-blade"></span></div>
         </aside>
         <div class="mission__body">
@@ -255,7 +308,7 @@
         <aside class="mission__meta">
           <div class="mission__id">MISSION&nbsp;04</div>
           <div class="mission__stardate">STARDATE&nbsp;2026.03</div>
-          <div class="mission__grade">RATING&nbsp;▸&nbsp;IN&nbsp;PROGRESS</div>
+          <div class="mission__grade">RATING&nbsp;&#9656;&nbsp;IN&nbsp;PROGRESS</div>
           <div class="mission__saber" aria-hidden="true"><span class="mission__saber-hilt"></span><span class="mission__saber-blade"></span></div>
         </aside>
         <div class="mission__body">
@@ -270,9 +323,10 @@
       </article>
     </section>
 
-    <section class="training" aria-label="Training record" data-section="training">
+    <!-- TRAINING -->
+    <section class="training" id="training" aria-label="Training record" data-section="training">
       <header class="section-head">
-        <span class="section-head__num">§&nbsp;03</span>
+        <span class="section-head__num">&sect;&nbsp;03</span>
         <span class="section-head__label">TRAINING&nbsp;RECORD</span>
         <h3 class="section-head__title">Service history &amp; instruction</h3>
       </header>
@@ -283,17 +337,18 @@
       </ol>
     </section>
 
-    <section class="comms" aria-label="Contact" data-section="comms">
+    <!-- COMMS -->
+    <section class="comms" id="comms" aria-label="Contact" data-section="comms">
       <header class="section-head">
-        <span class="section-head__num">§&nbsp;04</span>
+        <span class="section-head__num">&sect;&nbsp;04</span>
         <span class="section-head__label">OPEN&nbsp;COMM&nbsp;CHANNEL</span>
         <h3 class="section-head__title">Reach out &mdash; this transmission is two-way</h3>
       </header>
       <div class="comms__grid">
-        <a class="comms__card" href="mailto:mimammnazar@gmail.com"><span class="comms__label">SUBSPACE&nbsp;COMMS</span><span class="comms__val">mimammnazar@gmail.com</span></a>
-        <a class="comms__card" href="tel:+61459992281"><span class="comms__label">DIRECT&nbsp;FREQUENCY</span><span class="comms__val">0459&nbsp;992&nbsp;281</span></a>
-        <a class="comms__card" href="https://github.com/ImamNazar" target="_blank" rel="noopener"><span class="comms__label">CODE&nbsp;ARCHIVES</span><span class="comms__val">github.com/ImamNazar</span></a>
-        <a class="comms__card" href="https://www.linkedin.com/in/mohamed-imam-mohamed-nazar-92148b19a" target="_blank" rel="noopener"><span class="comms__label">HOLONET&nbsp;PROFILE</span><span class="comms__val">linkedin.com/in/mohamed-imam-mohamed-nazar</span></a>
+        <a class="comms__card" href="mailto:mimammnazar@gmail.com"><span class="comms__label">SUBSPACE&nbsp;COMMS</span><span class="comms__val">mimammnazar@gmail.com</span><span class="comms__arrow">&#9656;</span></a>
+        <a class="comms__card" href="tel:+61459992281"><span class="comms__label">DIRECT&nbsp;FREQUENCY</span><span class="comms__val">0459&nbsp;992&nbsp;281</span><span class="comms__arrow">&#9656;</span></a>
+        <a class="comms__card" href="https://github.com/ImamNazar" target="_blank" rel="noopener"><span class="comms__label">CODE&nbsp;ARCHIVES</span><span class="comms__val">github.com/ImamNazar</span><span class="comms__arrow">&#9656;</span></a>
+        <a class="comms__card" href="https://www.linkedin.com/in/mohamed-imam-mohamed-nazar-92148b19a" target="_blank" rel="noopener"><span class="comms__label">HOLONET&nbsp;PROFILE</span><span class="comms__val">linkedin.com/in/mohamed-imam-mohamed-nazar</span><span class="comms__arrow">&#9656;</span></a>
       </div>
     </section>
 
@@ -305,8 +360,8 @@
       <div class="sun sun--small"></div>
       <div class="horizon"></div>
     </div>
-    <p class="foot__blessing">MAY&nbsp;THE&nbsp;FORCE&nbsp;BE&nbsp;WITH&nbsp;YOU.</p>
-    <p class="foot__small">An alternate holocron archive · The official portfolio lives at <a href="index.html">imamnazar.github.io</a></p>
+    <p class="foot__blessing" data-blessing-rebel="MAY THE FORCE BE WITH YOU." data-blessing-empire="LONG LIVE THE EMPIRE.">MAY&nbsp;THE&nbsp;FORCE&nbsp;BE&nbsp;WITH&nbsp;YOU.</p>
+    <p class="foot__small">An alternate holocron archive &middot; The official portfolio lives at <a href="index.html">imamnazar.github.io</a></p>
   </footer>
 
   <script src="assets/js/holocron.js" defer></script>
