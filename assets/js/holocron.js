@@ -348,4 +348,124 @@
     el.addEventListener("mouseenter", () => { if (ambientOn) playSaberIgnite(); });
   });
 
+  // ════════════════════════════════════════════
+  // 7. FACTION TOGGLE — reskin the whole page
+  // ════════════════════════════════════════════
+  const factionBtns = document.querySelectorAll(".faction-btn");
+  const flash = document.createElement("div");
+  flash.className = "faction-flash";
+  document.body.appendChild(flash);
+
+  function setFaction(name) {
+    if (document.body.dataset.faction === name) return;
+    document.body.dataset.faction = name;
+    factionBtns.forEach((b) => {
+      const on = b.dataset.faction === name;
+      b.classList.toggle("is-active", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    // update footer blessing
+    const bless = document.querySelector(".foot__blessing");
+    if (bless) {
+      const txt = name === "empire"
+        ? bless.getAttribute("data-blessing-empire")
+        : bless.getAttribute("data-blessing-rebel");
+      if (txt) bless.textContent = txt;
+    }
+    // flash cue
+    if (!reduceMotion) {
+      flash.classList.remove("go");
+      void flash.offsetWidth;
+      flash.classList.add("go");
+    }
+    // audio cue if sound on
+    if (ambientOn) playSaberIgnite();
+    try { localStorage.setItem("holocron-faction", name); } catch (e) {}
+  }
+
+  factionBtns.forEach((b) => {
+    b.addEventListener("click", () => setFaction(b.dataset.faction));
+  });
+
+  // restore saved allegiance
+  try {
+    const saved = localStorage.getItem("holocron-faction");
+    if (saved === "empire" || saved === "rebel") setFaction(saved);
+  } catch (e) {}
+
+  // ════════════════════════════════════════════
+  // 8. SIDE RAIL — progress fill + active node
+  // ════════════════════════════════════════════
+  const railFill = document.getElementById("rail-fill");
+  const railNodes = Array.from(document.querySelectorAll(".rail__node"));
+  const railTargets = railNodes
+    .map((n) => document.querySelector(n.getAttribute("href")))
+    .filter(Boolean);
+
+  if (railFill) {
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const h = document.documentElement;
+        const max = h.scrollHeight - h.clientHeight;
+        const p = max > 0 ? h.scrollTop / max : 0;
+        railFill.style.height = (p * 100) + "%";
+
+        // active node = last section whose top passed mid-viewport
+        const mid = window.innerHeight * 0.4;
+        let activeIdx = -1;
+        railTargets.forEach((sec, i) => {
+          if (sec.getBoundingClientRect().top <= mid) activeIdx = i;
+        });
+        railNodes.forEach((n, i) => n.classList.toggle("is-active", i === activeIdx));
+        ticking = false;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+  }
+
+  // smooth-scroll for rail clicks
+  railNodes.forEach((n) => {
+    n.addEventListener("click", (e) => {
+      const target = document.querySelector(n.getAttribute("href"));
+      if (target) {
+        e.preventDefault();
+        target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+      }
+    });
+  });
+
+  // ════════════════════════════════════════════
+  // 9. SKILL METERS — animate when scrolled into view
+  // ════════════════════════════════════════════
+  const data = document.querySelectorAll(".datum");
+  if (data.length && "IntersectionObserver" in window) {
+    const mObs = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.classList.add("is-lit");
+          mObs.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.35 });
+    data.forEach((d) => mObs.observe(d));
+  } else {
+    data.forEach((d) => d.classList.add("is-lit"));
+  }
+
+  // ════════════════════════════════════════════
+  // 10. LIVE HUD COORDS — tiny ambient readout
+  // ════════════════════════════════════════════
+  const coords = document.getElementById("hud-coords");
+  if (coords && !reduceMotion) {
+    const rand = (n) => Math.floor(Math.random() * n);
+    const sectors = ["OUTER RIM", "CORE", "MID RIM", "HUTT SPACE", "UNKNOWN"];
+    setInterval(() => {
+      coords.textContent = `SECTOR ${sectors[rand(sectors.length)]} · ${rand(9)}${rand(9)}-${rand(9)}${rand(9)}`;
+    }, 3200);
+  }
+
 })();
