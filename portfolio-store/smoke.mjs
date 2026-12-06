@@ -9,6 +9,15 @@ try {
     const errors=[];page.on('pageerror',err=>errors.push(String(err)));
     await page.goto(target);
     const nav=page.getByRole('navigation');
+    const output='portfolio-store/test-artifacts';
+    await mkdir(output,{recursive:true});
+    if(width<780){
+      assert.equal(await page.locator('.hs-left').isVisible(),false);
+      await page.locator('#mobileScreen').click();
+      assert.equal(await page.locator('#screenPanel').isVisible(),true);
+      await page.keyboard.press('Escape');
+      assert.equal(await page.locator('dialog[open]').count(),0);
+    }
     assert.equal(await page.locator('#sound').getAttribute('aria-pressed'),'false');
     await page.getByRole('button',{name:'Sound off',exact:true}).click();
     assert.equal(await page.locator('#sound').getAttribute('aria-pressed'),'true');
@@ -19,6 +28,8 @@ try {
     assert.equal(await page.locator('#night').getAttribute('aria-pressed'),'false');
     await nav.getByRole('button',{name:'Projects',exact:true}).click();
     await page.waitForSelector('#collection .tape');
+    assert.equal(await page.locator('#projects h2').evaluate(e=>e===document.activeElement),true);
+    await page.screenshot({path:output+'/catalogue-'+width+'.png',fullPage:true});
     assert.equal(await page.locator('#collection .tape').count(),10);
     await page.locator('#search').fill('Terraform');
     assert.equal(await page.locator('#collection .tape').count(),1);
@@ -27,12 +38,14 @@ try {
     await page.locator('dialog[open]').waitFor();
     await page.locator('#saveTape').click();
     assert.equal(await page.locator('#saveTape').getAttribute('aria-pressed'),'true');
+    await page.screenshot({path:output+'/case-'+width+'.png'});
     await page.locator('#flip').click();
     assert.equal(await page.locator('#flip').getAttribute('aria-pressed'),'true');
     assert.equal(await page.locator('#inspectCover').evaluate(e=>e.classList.contains('flipped')),true);
     await page.locator('#screenTape').click();
     assert.equal(await page.locator('#screenPanel').isVisible(),true);
     assert.equal(await page.locator('#counter').textContent().then(s=>s.startsWith('1 /')),true);
+    await page.screenshot({path:output+'/screening-'+width+'.png'});
     await page.locator('#nextFrame').click();
     assert.equal(await page.locator('#counter').textContent().then(s=>s.startsWith('2 /')),true);
     await page.locator('#playPause').click();
@@ -77,13 +90,17 @@ try {
     await page.locator('#terminalInput').press('Enter');
     assert.match(await page.locator('#terminalOutput').textContent(),/Unknown command/);
     await page.locator('#terminalClose').click();
+    await page.screenshot({path:output+'/staff-'+width+'.png',fullPage:true});
+    // Confirm the printable content is constructed, without opening a native print dialog.
+    await page.evaluate(()=>{window.print=()=>{window.__printed=document.getElementById('printSheet').textContent}});
+    await page.locator('#printProfile').click();
+    assert.match(await page.evaluate(()=>window.__printed),/Staff profile/);
+    assert.equal(await page.locator('#printSheet').isVisible(),false);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),true);
     await nav.getByRole('button',{name:'Store',exact:true}).click();
     await page.waitForSelector('#store:not([hidden])');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),true);
     assert.deepEqual(errors,[]);
-    const output='portfolio-store/test-artifacts';
-    await mkdir(output,{recursive:true});
     await page.screenshot({path:output+'/illustrated-'+width+'.png',fullPage:true});
     const pixels=await page.locator('#toggle3d').evaluate(button=>{
       button.click();
