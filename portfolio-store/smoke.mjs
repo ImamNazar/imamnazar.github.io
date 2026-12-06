@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
+import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 const target = new URL('./index.html', import.meta.url).href;
-const browser = await chromium.launch({headless:true});
+const browser = await chromium.launch({headless:true,args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try {
   for (const width of [1440, 390, 320]) {
     const page=await browser.newPage({viewport:{width,height:900},reducedMotion:'reduce'});
@@ -56,7 +56,47 @@ try {
     await page.waitForSelector('#store:not([hidden])');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+1),true);
     assert.deepEqual(errors,[]);
+    const output='portfolio-store/test-artifacts';
+    await mkdir(output,{recursive:true});
+    await page.screenshot({path:output+'/illustrated-'+width+'.png',fullPage:true});
+    const pixels=await page.locator('#toggle3d').evaluate(button=>{
+      button.click();
+      const canvas=document.getElementById('store3d');
+      if(canvas.hidden)return {active:false};
+      const gl=canvas.getContext('webgl'), buf=new Uint8Array(4), colors=new Set();
+      for(let x=1;x<8;x++)for(let y=1;y<6;y++){
+        gl.readPixels(Math.floor(canvas.width*x/8),Math.floor(canvas.height*y/6),1,1,gl.RGBA,gl.UNSIGNED_BYTE,buf);
+        colors.add(Array.from(buf).join(','));
+      }
+      return {active:true,colors:colors.size,error:gl.getError()};
+    });
+    assert.equal(pixels.active,true,'Software WebGL must render the 3D store');
+    assert.equal(pixels.error,0,'WebGL error');
+    assert.ok(pixels.colors>3,'Expected varied rendered pixels, not a blank canvas');
+    assert.equal(await page.locator('#toggle3d').getAttribute('aria-pressed'),'true');
+    await page.getByRole('group',{name:'Guided camera destinations'}).getByRole('button',{name:'Checkout',exact:true}).click();
+    assert.equal(await page.locator('#worldStatus').textContent(),'3D view: Checkout');
+    await page.getByRole('group',{name:'Guided camera destinations'}).getByRole('button',{name:'Entrance',exact:true}).click();
+    await page.screenshot({path:output+'/webgl-'+width+'.png',fullPage:true});
+    await page.locator('#toggle3d').click();
+    assert.equal(await page.locator('#store3d').isVisible(),false);
+    assert.equal(await page.locator('#cameraViews').isVisible(),false);
+    assert.deepEqual(errors,[]);
     await page.close();
     console.log('PASS: '+width+'px');
   }
+  const fallback=await browser.newPage({viewport:{width:390,height:844}});
+  await fallback.addInitScript(()=>{
+    const original=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(type,...args){return type==='webgl'?null:original.call(this,type,...args)};
+  });
+  await fallback.goto(target);
+  await fallback.locator('#toggle3d').click();
+  assert.equal(await fallback.locator('#store3d').isVisible(),false);
+  assert.match(await fallback.locator('#worldStatus').textContent(),/3D unavailable/);
+  await fallback.getByRole('navigation').getByRole('button',{name:'Projects',exact:true}).click();
+  await fallback.waitForSelector('#collection .tape');
+  assert.equal(await fallback.locator('#collection .tape').count(),8);
+  await fallback.close();
+  console.log('PASS: no-WebGL fallback');
 } finally { await browser.close(); }
