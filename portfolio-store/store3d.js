@@ -1,5 +1,5 @@
 /* Portfolio Store: original procedural low-poly WebGL scene.
-   No CDN, external assets, pointer lock or permanent animation loop. */
+   No CDN, external assets or pointer lock. Ambient rendering is visibility- and motion-aware. */
 (() => {
 'use strict';
 const canvas=document.getElementById('store3d'), toggle=document.getElementById('toggle3d'), group=document.getElementById('cameraViews'), scene=document.querySelector('.scene'), status=document.getElementById('worldStatus');
@@ -8,9 +8,9 @@ let gl,program,buffer,locations,active=false,raf=0,view=0,observer,dead=false;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
 const views=[
  {eye:[0,2.45,7.3],target:[0,1.5,-3.2]},
- {eye:[-2.6,2.15,1.8],target:[-3.5,1.65,-3.2]},
- {eye:[2.3,2.1,2.2],target:[3.25,1.5,-3.5]},
- {eye:[0.8,2.15,0.7],target:[0,1.65,-5.0]}
+ {eye:[-1.8,2.1,-1.75],target:[-3.3,1.7,-6.4]},
+ {eye:[1.6,2.15,2.35],target:[3.35,1.35,-.25]},
+ {eye:[.35,2.05,-2.6],target:[0,1.85,-6.2]}
 ];
 const labels=['Entrance','New releases','Checkout','Screening'];
 let pose=views[0], vertices=[],night=false, catStart=0,catCount=0,catTime=0,ambientFrame=0,visible=true;
