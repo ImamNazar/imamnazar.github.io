@@ -9,6 +9,11 @@ try {
     const errors=[];page.on('pageerror',err=>errors.push(String(err)));
     await page.goto(target);
     const nav=page.getByRole('navigation');
+    assert.equal(await page.locator('#motionToggle').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('#motionToggle').isDisabled(),true);
+    assert.equal(await page.locator('.scene').evaluate(e=>e.classList.contains('motion-paused')),true);
+    const stage=await page.locator('.scene').boundingBox(), shell=await page.locator('#main').boundingBox();
+    assert.ok(stage.width>=shell.width*.95,'Store scene should occupy the main content width');
     const output='portfolio-store/test-artifacts';
     await mkdir(output,{recursive:true});
     if(width<780){
@@ -142,4 +147,21 @@ try {
   assert.equal(await fallback.locator('#collection .tape').count(),10);
   await fallback.close();
   console.log('PASS: no-WebGL fallback');
+  const motion=await browser.newPage({viewport:{width:1280,height:800},reducedMotion:'no-preference'});
+  await motion.goto(target);
+  assert.equal(await motion.locator('#motionToggle').getAttribute('aria-pressed'),'false');
+  await motion.locator('#motionToggle').click();
+  assert.equal(await motion.locator('#motionToggle').getAttribute('aria-pressed'),'true');
+  assert.equal(await motion.locator('.scene').evaluate(e=>e.classList.contains('motion-paused')),true);
+  await motion.locator('#toggle3d').click();
+  assert.equal(await motion.locator('#store3d').isVisible(),true);
+  await motion.getByRole('group',{name:'Guided camera destinations'}).getByRole('button',{name:'Screening',exact:true}).click();
+  assert.equal(await motion.locator('#worldStatus').textContent(),'3D view: Screening');
+  await motion.screenshot({path:'portfolio-store/test-artifacts/immersive-screening-1280.png',fullPage:true});
+  await motion.locator('#motionToggle').click();
+  assert.equal(await motion.locator('#motionToggle').getAttribute('aria-pressed'),'false');
+  await motion.locator('#toggle3d').click();
+  assert.equal(await motion.locator('#store3d').isVisible(),false);
+  await motion.close();
+  console.log('PASS: immersive stage and manual motion controls');
 } finally { await browser.close(); }
