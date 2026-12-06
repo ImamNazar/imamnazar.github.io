@@ -4,7 +4,7 @@ import {gsap} from 'gsap';
 
 export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
- renderer.setPixelRatio(Math.min(devicePixelRatio,1.65));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.outputColorSpace=T.SRGBColorSpace;host.append(renderer.domElement);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(max-width:650px)').matches?1.25:1.65));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.outputColorSpace=T.SRGBColorSpace;host.append(renderer.domElement);
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.1,100);const origin=new T.Vector3(12,10,15),look=new T.Vector3(0,1.5,0);camera.position.copy(origin);
  const controls=new OrbitControls(camera,renderer.domElement);controls.target.copy(look);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=9;controls.maxDistance=32;controls.minPolarAngle=.45;controls.maxPolarAngle=1.40;controls.update();
  const root=new T.Group();scene.add(root);
@@ -16,8 +16,8 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  const glow=new T.MeshStandardMaterial({color:0xffc48c,emissive:0xff9c5f,emissiveIntensity:2.3,roughness:.5});
  const tealGlow=new T.MeshStandardMaterial({color:0x95dbc0,emissive:0x56ad99,emissiveIntensity:1.15});
  const palette=[0x9f6759,0xd5b379,0x4d7465,0x7e657e,0x66829b,0xb7a381,0x9d7b46].map(c=>mat(c));
- const meshes:T.Mesh[]=[];const targets:T.Object3D[]=[];
- function box(x:number,y:number,z:number,w:number,h:number,d:number,m:T.Material,parent:T.Object3D=root){const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);meshes.push(o);return o}
+ const meshes:T.Mesh[]=[];const targets:T.Object3D[]=[];const geometryCache=new Map<string,T.BoxGeometry>();
+ function box(x:number,y:number,z:number,w:number,h:number,d:number,m:T.Material,parent:T.Object3D=root){const k=[w,h,d].join(',');let geo=geometryCache.get(k);if(!geo){geo=new T.BoxGeometry(w,h,d);geometryCache.set(k,geo)}const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);meshes.push(o);return o}
  function cylinder(x:number,y:number,z:number,r:number,h:number,m:T.Material,parent:T.Object3D=root){const o=new T.Mesh(new T.CylinderGeometry(r,r,h,24),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
  function sphere(x:number,y:number,z:number,r:number,m:T.Material,parent:T.Object3D=root){const o=new T.Mesh(new T.SphereGeometry(r,16,12),m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
  function target(x:number,y:number,z:number,w:number,h:number,d:number,zone:string){const o=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));o.position.set(x,y,z);o.userData.zone=zone;root.add(o);targets.push(o);return o}
@@ -89,7 +89,7 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  function pick(e:PointerEvent){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);return ray.intersectObjects(targets,false)[0]?.object.userData.zone as string|undefined}
  renderer.domElement.addEventListener('pointermove',e=>{renderer.domElement.style.cursor=pick(e)?'pointer':'grab'});
  renderer.domElement.addEventListener('pointerup',e=>{if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;const zone=pick(e);if(zone)onZone(zone)});
- function tick(time:number){if(disposed)return;raf=requestAnimationFrame(tick);if(document.hidden)return;controls.update();if(!paused){cat.position.x=-.55+Math.sin(time*.0005)*.32;tail.rotation.z=.9+Math.sin(time*.003)*.18;dirty=true}if(dirty){renderer.render(scene,camera);dirty=false}}
+ let lastAmbient=0;function tick(time:number){if(disposed)return;raf=requestAnimationFrame(tick);if(document.hidden)return;controls.update();if(!paused&&time-lastAmbient>=50){lastAmbient=time;cat.position.x=-.55+Math.sin(time*.0005)*.32;tail.rotation.z=.9+Math.sin(time*.003)*.18;dirty=true}if(dirty){renderer.render(scene,camera);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);dirty=false}}
  raf=requestAnimationFrame(tick);renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;cancelAnimationFrame(raf);obs.disconnect();controls.dispose();gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);renderer.domElement.remove();host.dispatchEvent(new Event('worldlost'))});
  return {select,reset,setPaused(v:boolean){paused=v;controls.enableDamping=!v;if(v){gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target)}dirty=true},setNight(v:boolean){after=v;hemi.intensity=after?.7:2;key.intensity=after?1.15:3.2;fill.intensity=after?2.1:1.8;lamps.forEach(l=>l.intensity=after?24:14);dirty=true}};
 }
