@@ -7,7 +7,7 @@ if(!canvas||!toggle||!group||!scene||!status)return;
 let gl,program,buffer,locations,active=false,raf=0,view=0,observer,dead=false;
 const motion=matchMedia('(prefers-reduced-motion: reduce)');
 const views=[
- {eye:[0,2.45,7.3],target:[0,1.5,-3.2]},
+ {eye:[0,2.18,3.65],target:[0,1.75,-5.6]},
  {eye:[-1.8,2.1,-1.75],target:[-3.3,1.7,-6.4]},
  {eye:[1.6,2.15,2.35],target:[3.35,1.35,-.25]},
  {eye:[.35,2.05,-2.6],target:[0,1.85,-6.2]}
@@ -55,6 +55,17 @@ function build(){
  for(let i=0;i<5;i++)cube(4.22,1.53+i*.023,-.12,.32,.014,.24,i%2?'#bfa17c':'#e0cdae');
  for(let i=0;i<3;i++){cube(-.8+i*.24,1.27,-5.78,.20,.045,.30,colors[i]);cube(-.8+i*.24,1.30,-5.61,.14,.022,.01,'#d9c8a6')}
  // Floor-level cat geometry is rendered as a separate animated draw range.
+ // Side-wall display panels and a curated endcap make the entrance feel occupied.
+ for(const side of [-1,1]){
+  const x=side*5.78;
+  for(let i=0;i<3;i++){const z=-5.65+i*1.2;cube(x,2.42,z,.09,1.04,.82,'#2c241e');cube(x-side*.055,2.42,z,.018,.94,.72,colors[(i+(side>0?4:0))%colors.length]);cube(x-side*.069,2.70,z,.014,.13,.52,'#dac59c');cube(x-side*.069,2.12,z,.014,.07,.52,'#dac59c');cube(x-side*.075,2.42,z,.018,.34,.29,'#413e35');}
+  for(let i=0;i<4;i++){const z=-6.7+i*1.3;cube(side*5.72,.92,z,.13,1.72,.07,'#a27a50');}
+ }
+ // Back-wall brass rails and layered featured releases.
+ for(const x of [-1.5,1.5]){cube(x,1.80,-7.52,.035,2.12,.06,'#a88a59');cube(x,2.88,-7.5,.12,.08,.06,'#c5a574');}
+ for(let i=0;i<3;i++){const x=-.72+i*.72;cube(x,.23,-5.68,.55,.38,.52,'#76563d');cube(x,.45,-5.68,.60,.07,.56,'#b08a5d');}
+ // Two illuminated display plinths at the end of the side racks.
+ for(const side of [-1,1]){const x=side*3.95;cube(x,.59,-.70,.82,1.12,.34,'#6b4830');cube(x,1.20,-.70,.86,.12,.38,'#b18355');for(let i=0;i<3;i++){cube(x-.25+i*.25,1.46,-.69,.22,.40,.12,colors[(i+(side>0?5:1))%colors.length]);cube(x-.25+i*.25,1.47,-.62,.16,.20,.017,'#dbc69e');}}
  catStart=vertices.length/10;
  cube(-1.5,.19,-4.8,.48,.24,.28,'#332a24');cube(-1.24,.32,-4.8,.23,.25,.25,'#3b3027');
  cube(-1.24,.48,-4.89,.08,.13,.08,'#332a24');cube(-1.24,.48,-4.71,.08,.13,.08,'#332a24');
