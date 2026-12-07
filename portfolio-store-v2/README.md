@@ -22,3 +22,6 @@ Desktop uses a low-resolution planar reflector on the exposed sidewalk, in addit
 
 ## 2.4 physical VHS interactions
 All ten project records have individually raycastable VHS jackets on a two-tier display. Original front, spine and back textures are generated from the archived project data. Select a visible tape or use Inspect physical tape in a case study. The inspection view supports drag rotation and accessible rotate/flip controls, opening the complete case study or loading its chapter overview onto the physical CRT. Insert/eject updates the rendered deck state; the cartridge is a simplified model and there is no insertion animation yet. Missing WebGL retains all ten text case studies. The new interaction paths require browser and visual verification.
+
+## 2.5 living world
+The authored projector reel pieces are re-parented to two axles, the cat has a short procedural patrol and stepping cycle, and deck insertion interpolates the cartridge position. Reduced-motion and manual pause stop ambient movement. Original synthesized sound is muted by default; enabling requires a user gesture, and hidden tabs are muted. Two optional physical discoveries are also reachable through the accessible staff profile, with local-only discovery progress. These new paths are awaiting CI and visual verification; this is not a full rigged animation or recorded soundscape.
