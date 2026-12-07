@@ -16,6 +16,7 @@ try{
   assert.equal(quality,width<=650||height<=500?'efficient':'cinematic');
   assert.equal(await page.locator('canvas').getAttribute('data-reflection'),quality==='cinematic'?'planar':'environment');
   assert.equal(await page.locator('canvas').getAttribute('data-display'),'ready');
+  assert.equal(await page.locator('canvas').getAttribute('data-physical-tapes'),'10');
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const n=Number(await page.locator('canvas[data-triangles]').getAttribute('data-triangles'));assert.ok(n>1000,'Rendered scene should contain substantial geometry');
   assert.ok(await page.locator('.world').evaluate(e=>e.classList.contains('ready')));
@@ -28,6 +29,28 @@ try{
   await page.getByRole('searchbox').fill('Cycle Almanac');assert.equal(await page.locator('.case').count(),1);
   await page.locator('.case').click();assert.match(await page.locator('#panelTitle').textContent(),/Cycle Almanac/);
   await page.getByRole('button',{name:'Save to rental collection'}).click();
+  await page.getByRole('button',{name:'Inspect physical tape'}).click();
+  await page.locator('#tapeControls:not([hidden])').waitFor();
+  assert.equal(await page.locator('canvas').getAttribute('data-held-tape'),'9');
+  await page.locator('#tapeRight').click();
+  assert.equal(await page.locator('canvas').getAttribute('data-tape-angle'),'45');
+  await page.locator('#tapeFlip').click();
+  assert.equal(await page.locator('canvas').getAttribute('data-tape-angle'),'225');
+  await page.screenshot({path:out+'/tape-back-'+width+'.png'});
+  await page.locator('#tapeLeft').click();
+  await page.locator('#tapeFlip').click();
+  await page.screenshot({path:out+'/tape-front-'+width+'.png'});
+  await page.locator('#tapeInsert').click();
+  await page.locator('#worldScreenControls:not([hidden])').waitFor();
+  assert.equal(await page.locator('canvas').getAttribute('data-loaded-tape'),'9');
+  assert.equal(await page.locator('#tapeControls').isVisible(),false);
+  await page.locator('#worldNext').click();
+  assert.match(await page.locator('#worldScreenCaption').textContent(),/chapter 2/);
+  await page.locator('#worldExit').click();
+  assert.equal(await page.locator('canvas').getAttribute('data-loaded-tape'),null);
+  await page.locator('#catalogue').click();
+  await page.getByRole('searchbox').fill('Cycle Almanac');
+  await page.locator('.case').click();
   await page.getByRole('button',{name:'Play project preview'}).click();
   await page.getByRole('button',{name:'Next chapter'}).click();
   assert.match(await page.locator('.crt').textContent(),/Chapter 2/);
@@ -65,5 +88,6 @@ try{
  await page.waitForFunction(()=>document.getElementById('status').textContent.includes('3D unavailable'));
  assert.equal(await page.locator('.fallback').isVisible(),true);
  await page.locator('#catalogue').click();assert.equal(await page.locator('.case').count(),10);
+ await page.locator('.case').first().click();assert.equal(await page.getByRole('button',{name:'Inspect physical tape'}).count(),0);
  await page.close();console.log('PASS no-WebGL catalogue');
 }finally{await browser.close();await new Promise(resolve=>server.httpServer.close(resolve))}
