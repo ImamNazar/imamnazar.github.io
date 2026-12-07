@@ -1,0 +1,73 @@
+name: Verify Director's Cut public deployment
+on:
+  push:
+    branches: [release/directors-cut-live-verification]
+    paths: ['.github/workflows/verify-directors-cut-live.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify public HTTP release marker and assets
+        run: |
+          set -euo pipefail
+          site=https://imamnazar.github.io
+          expected=57e5c7071b26ef615efa159d0577db24b3acde7e
+          verified=0
+          for attempt in $(seq 1 12); do
+            if curl -fsSL -H 'Cache-Control: no-cache' "$site/release.json?verify=$GITHUB_RUN_ID-$attempt" -o /tmp/release.json && jq -e --arg expected "$expected" '.approved_source==$expected and .verified_ci==47745533104' /tmp/release.json; then
+              verified=1
+              break
+            fi
+            sleep 5
+          done
+          test "$verified" = 1
+          curl -fsSL -H 'Cache-Control: no-cache' "$site/?verify=$GITHUB_RUN_ID" -o /tmp/live.html
+          grep -q 'Portfolio Store' /tmp/live.html
+          python3 - <<'PY'
+          import pathlib,re,subprocess
+          site='https://imamnazar.github.io/'
+          html=pathlib.Path('/tmp/live.html').read_text()
+          paths=re.findall(r'<script[^>]+src="([^"]+)"',html)+re.findall(r'<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"',html)
+          assert paths and all(p.startswith('./assets/') for p in paths),paths
+          for p in paths:
+              subprocess.run(['curl','-fsSL',site+p.removeprefix('./'),'-o','/tmp/live-asset'],check=True)
+              assert pathlib.Path('/tmp/live-asset').stat().st_size>0
+          for p,magic in [('models/storefront.glb',b'glTF'),('models/floor-ao.png',b'\x89PNG\r\n\x1a\n')]:
+              subprocess.run(['curl','-fsSL',site+p,'-o','/tmp/live-model'],check=True)
+              assert pathlib.Path('/tmp/live-model').read_bytes().startswith(magic)
+          print('LIVE VERIFIED: matching release marker, homepage, script, stylesheet, GLB and baked AO.')
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: portfolio-store-v2
+        run: npm install --no-audit --no-fund
+      - working-directory: portfolio-store-v2
+        run: npx playwright install --with-deps chromium
+      - name: Live Chromium interaction check
+        working-directory: portfolio-store-v2
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {chromium} from 'playwright';
+          const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try {
+            for(const [width,height] of [[1440,900],[390,844]]){
+              const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'});
+              const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+              await page.goto('https://imamnazar.github.io/?live='+Date.now());
+              await page.waitForSelector('canvas[data-asset-state="authored"][data-floor-lighting="baked-ao"]',{timeout:60000});
+              await page.locator('#catalogue').click();
+              assert.equal(await page.locator('.case').count(),10);
+              await page.getByRole('searchbox').fill('Cycle Almanac');
+              await page.locator('.case').click();
+              assert.match(await page.locator('#panelTitle').textContent(),/Cycle Almanac/);
+              assert.deepEqual(errors,[]);
+              await page.close();console.log('LIVE PASS '+width+'x'+height);
+            }
+          }finally{await browser.close()}
+          JS
