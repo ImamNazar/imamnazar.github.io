@@ -1,13 +1,14 @@
 import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {gsap} from 'gsap';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 
 export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
  renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(max-width:650px)').matches?1.25:1.65));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.outputColorSpace=T.SRGBColorSpace;host.append(renderer.domElement);
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.1,100);const origin=new T.Vector3(12,10,15),look=new T.Vector3(0,1.5,0);camera.position.copy(origin);
  const controls=new OrbitControls(camera,renderer.domElement);controls.target.copy(look);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=9;controls.maxDistance=32;controls.minPolarAngle=.45;controls.maxPolarAngle=1.40;controls.update();
- const root=new T.Group();scene.add(root);
+ const root=new T.Group();scene.add(root);const replacementParts:T.Object3D[]=[];
  const hemi=new T.HemisphereLight(0xdbe9cf,0x4b3226,2.0);scene.add(hemi);
  const key=new T.DirectionalLight(0xffd7a0,3.2);key.position.set(3,10,7);key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:.1,far:30});key.shadow.normalBias=.035;scene.add(key);
  const fill=new T.DirectionalLight(0x83b9be,1.8);fill.position.set(-8,5,-6);scene.add(fill);
@@ -34,10 +35,12 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  box(0,3.93,-3.4,8.65,.28,.55,green);box(-4.13,3.93,-.72,.55,.28,5.85,green);
  box(0,3.72,2.19,8.65,.45,.56,green);box(4.12,3.72,-.64,.52,.45,5.75,green);
  for(const x of [-4.08,4.08])for(const z of [-3.35,2.19])box(x,1.99,z,.24,3.65,.24,wood);
- // Front canopy with alternating fabric slats, glass frames and partial display windows.
+ // Front canopy: simple fallback kept until the authored GLB loads.
+ const canopyStart=root.children.length;
  for(let i=0;i<16;i++)box(-3.94+i*.525,3.35,2.62,.51,.13,1.0,i%2?cream:green);
  box(0,3.27,3.08,8.48,.22,.09,green);
  sign('PORTFOLIO STORE','INDEPENDENT VIDEO CLUB',0,3.86,2.49,6.8,.92);
+ replacementParts.push(...root.children.slice(canopyStart));
  for(const x of [-3.95,-2.35,2.35,3.95])box(x,1.69,2.12,.09,2.79,.11,wood);
  for(const x of [-3.15,3.15]){box(x,.47,2.12,1.58,.35,.15,wood);box(x,2.99,2.12,1.58,.12,.15,wood)}
  // Left side window with inset night-coloured glazing.
@@ -72,12 +75,12 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  function plant(x:number,z:number){cylinder(x,.4,z,.2,.31,wood);for(let i=0;i<7;i++){const a=i*2.4;let leaf=sphere(x+Math.cos(a)*.16,.66+(i%3)*.09,z+Math.sin(a)*.16,.13,green);leaf.scale.set(.65,1.6,.8);leaf.rotation.z=Math.sin(a)*.45}}
  plant(-3.7,3.55);plant(3.8,3.56);plant(3.7,-2.43);
  box(-2.8,.47,3.46,.58,.7,.44,wood);sign('OPEN','LATE',-2.8,.64,3.7,.46,.43);box(3.18,.43,3.54,.52,.64,.43,dark);sign('RETURN','TAPES',3.18,.51,3.77,.45,.36);
- const projector=new T.Group();projector.position.set(-2.55,4.17,-3.32);root.add(projector);box(0,.22,0,.76,.43,.38,dark,projector);for(const x of [-.22,.22]){const reel=cylinder(x,.56,0,.23,.07,edge,projector);reel.rotation.x=Math.PI/2;for(let i=0;i<5;i++){const a=i*Math.PI*2/5;const hole=cylinder(x+Math.cos(a)*.13,.56+Math.sin(a)*.13,.041,.044,.015,dark,projector);hole.rotation.x=Math.PI/2}}const lens=cylinder(.45,.22,0,.15,.20,glow,projector);lens.rotation.z=Math.PI/2;
+ const projector=new T.Group();projector.position.set(-2.55,4.17,-3.32);root.add(projector);replacementParts.push(projector);box(0,.22,0,.76,.43,.38,dark,projector);for(const x of [-.22,.22]){const reel=cylinder(x,.56,0,.23,.07,edge,projector);reel.rotation.x=Math.PI/2;for(let i=0;i<5;i++){const a=i*Math.PI*2/5;const hole=cylinder(x+Math.cos(a)*.13,.56+Math.sin(a)*.13,.041,.044,.015,dark,projector);hole.rotation.x=Math.PI/2}}const lens=cylinder(.45,.22,0,.15,.20,glow,projector);lens.rotation.z=Math.PI/2;
  const cat=new T.Group();cat.position.set(-.55,.26,1.65);root.add(cat);const fur=mat(0x332b27);let body=sphere(0,.17,0,.19,fur,cat);body.scale.set(1.45,.8,.75);sphere(.22,.27,0,.13,fur,cat);for(const z of [-.075,.075]){const ear=new T.Mesh(new T.ConeGeometry(.07,.16,4),fur);ear.position.set(.22,.41,z);cat.add(ear)}for(const x of [-.12,.13])for(const z of [-.08,.08])box(x,.065,z,.07,.13,.07,fur,cat);const tail=cylinder(-.31,.24,0,.035,.28,fur,cat);tail.rotation.z=.9;
  const lamps:T.PointLight[]=[];for(const x of [-2.4,0,2.4]){cylinder(x,3.32,-.85,.18,.13,wood);cylinder(x,3.24,-.85,.14,.04,glow);const l=new T.PointLight(0xffbc7a,14,6,2);l.position.set(x,3.16,-.85);scene.add(l);lamps.push(l)}
  // Marker sprites are in world space, not just overlaid HTML.
- const badge=(label:string,zone:string,x:number,y:number,z:number)=>{const tex=textTexture(label,'SELECT','#233b32','#f3d2a0');const o=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false}));o.position.set(x,y,z);o.scale.set(1.65,.42,1);o.userData.zone=zone;root.add(o);targets.push(o)};
- badge('PROJECTS','projects',-2.4,2.5,.65);badge('SCREENING','screening',.1,2.75,-1.25);badge('CHECKOUT','checkout',2.85,2.35,1.1);badge('ABOUT','about',2.42,2.2,.84);
+ const badge=(label:string,zone:string,x:number,y:number,z:number)=>{const tex=textTexture(label,'SELECT','#233b32','#f3d2a0');const o=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false}));o.position.set(x,y,z);o.scale.set(1.13,.28,1);o.userData.zone=zone;root.add(o);targets.push(o)};
+ badge('PROJECTS','projects',-2.4,2.10,.95);badge('SCREENING','screening',.1,2.72,-1.25);badge('CHECKOUT','checkout',3.32,1.95,1.55);badge('ABOUT','about',2.15,2.42,.84);
  let paused=matchMedia('(prefers-reduced-motion: reduce)').matches,after=false,disposed=false,raf=0,dirty=true;const ray=new T.Raycaster(),pointer=new T.Vector2();let start=[0,0];
  const views:Record<string,[number[],number[]]>={projects:[[2.1,5.3,8.2],[-2,1.25,-1]],screening:[[3.4,4.5,6.6],[0,1.5,-1.6]],checkout:[[8,5.1,5.8],[2.4,1.2,.6]],about:[[7,4.7,5],[2.4,1.65,.7]]};
  function select(zone:string){const v=views[zone];if(!v)return;gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);if(paused){camera.position.fromArray(v[0]);controls.target.fromArray(v[1]);controls.update();dirty=true}else{gsap.to(camera.position,{x:v[0][0],y:v[0][1],z:v[0][2],duration:1.15,ease:'power3.inOut',onUpdate:()=>{dirty=true}});gsap.to(controls.target,{x:v[1][0],y:v[1][1],z:v[1][2],duration:1.15,ease:'power3.inOut',onUpdate:()=>{dirty=true}})}}
@@ -90,6 +93,9 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  renderer.domElement.addEventListener('pointermove',e=>{renderer.domElement.style.cursor=pick(e)?'pointer':'grab'});
  renderer.domElement.addEventListener('pointerup',e=>{if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;const zone=pick(e);if(zone)onZone(zone)});
  let lastAmbient=0;function tick(time:number){if(disposed)return;raf=requestAnimationFrame(tick);if(document.hidden)return;controls.update();if(!paused&&time-lastAmbient>=50){lastAmbient=time;cat.position.x=-.55+Math.sin(time*.0005)*.32;tail.rotation.z=.9+Math.sin(time*.003)*.18;dirty=true}if(dirty){renderer.render(scene,camera);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);dirty=false}}
+ renderer.domElement.dataset.assetState='fallback';
+ const modelURL=new URL(import.meta.env.BASE_URL+'models/storefront.glb',document.baseURI).href;
+ new GLTFLoader().load(modelURL,gltf=>{if(disposed)return;gltf.scene.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true}});root.add(gltf.scene);for(const part of replacementParts)part.removeFromParent();renderer.domElement.dataset.assetState='authored';dirty=true},undefined,()=>{renderer.domElement.dataset.assetState='fallback';dirty=true});
  raf=requestAnimationFrame(tick);renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;cancelAnimationFrame(raf);obs.disconnect();controls.dispose();gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);renderer.domElement.remove();host.dispatchEvent(new Event('worldlost'))});
  return {select,reset,setPaused(v:boolean){paused=v;controls.enableDamping=!v;if(v){gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target)}dirty=true},setNight(v:boolean){after=v;hemi.intensity=after?.7:2;key.intensity=after?1.15:3.2;fill.intensity=after?2.1:1.8;lamps.forEach(l=>l.intensity=after?24:14);dirty=true}};
 }
