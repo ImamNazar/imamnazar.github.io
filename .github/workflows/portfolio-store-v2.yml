@@ -21,11 +21,11 @@ jobs:
           node-version: '22'
       - run: npm install --no-audit --no-fund
       - name: Install Blender
-        run: sudo apt-get update -qq && sudo apt-get install -y blender
+        run: sudo apt-get update -qq && sudo apt-get install -y blender python3-numpy
       - name: Generate original architectural assets
         run: |
           mkdir -p art/generated public/models
-          blender -b -t 2 --python-exit-code 1 --python art/build_storefront.py -- art/generated/storefront.glb
+          PYTHONPATH=/usr/lib/python3/dist-packages blender -b -t 2 --python-use-system-env --python-exit-code 1 --python art/build_storefront.py -- art/generated/storefront.glb
           test -s art/generated/storefront.glb
           cp art/generated/storefront.glb public/models/
       - run: npm run build
