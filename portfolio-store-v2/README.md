@@ -3,6 +3,16 @@ This is a separate prototype, not a release. The original editorial site remains
 ## Run
 Node 22: npm install, npm run dev; npm run build for a relative-path static bundle.
 ## Current scope
-Three.js cutaway scene, original procedural geometry and CanvasTexture signage, orbit controls, raycast targets, GSAP camera transitions, direct accessible HTML navigation, ten migrated project records and eight skill categories, optional screening and rental collection. No external artwork or copied reference assets. No analytics or backend. Audio, full original profile content, full v1 screening playback, physical tape inspection and terminal are not yet migrated. No Blender asset pipeline or baked lightmaps yet; the procedural scene is an architectural blockout with decoration.
+Three.js cutaway scene, original procedural geometry and CanvasTexture signage, orbit controls, raycast targets, GSAP camera transitions, direct accessible HTML navigation, ten migrated project records and eight skill categories, optional screening and rental collection. No external artwork or copied reference assets. No analytics or backend. Audio, full original profile content, full v1 screening playback, physical tape inspection and terminal are not yet migrated. A Blender-authored asset generator now supplies the marquee, curved awning, projector, CRT and deck. The remaining architecture is still a procedural blockout. Baked lightmaps and complete custom architecture remain outstanding.
+
+## Generate the editable art and optimized delivery asset
+Install Blender 4.x, then from this directory run:
+```sh
+mkdir -p art/generated public/models
+blender -b -t 2 --python-exit-code 1 --python art/build_storefront.py -- art/generated/storefront.glb
+cp art/generated/storefront.glb public/models/
+npm run build
+```
+The workflow retains storefront-source.blend and storefront.glb as downloadable artifacts. GLB loading replaces only the relevant fallback geometry after successful parsing; missing models leave the procedural version intact. The Blender generation is not yet visually verified.
 ## Acceptance gates
 Inspect actual rendered screenshots; verify original handcrafted asset production and art direction; implement accessible equivalent of all v1 interactions; verify source links, content and credentials; real device and cross-browser tests; measured performance; approve root deployment and rollback. Do not merge or deploy until approved.
