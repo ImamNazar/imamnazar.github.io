@@ -1,0 +1,137 @@
+name: Publish Director's Cut
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-directors-cut.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  pages: read
+concurrency:
+  group: directors-cut-release
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      mode: ${{ steps.source.outputs.mode }}
+      branch: ${{ steps.source.outputs.branch }}
+      path: ${{ steps.source.outputs.path }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect Pages source and approved artifact
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/47745533104" > "$RUNNER_TEMP/approved-run.json"
+          jq -e '.head_sha == "57e5c7071b26ef615efa159d0577db24b3acde7e" and .conclusion == "success"' "$RUNNER_TEMP/approved-run.json"
+          gh api "repos/$GITHUB_REPOSITORY/pages" > "$RUNNER_TEMP/pages.json"
+          jq '{build_type,source,html_url}' "$RUNNER_TEMP/pages.json"
+          mode=$(jq -r '.build_type // "legacy"' "$RUNNER_TEMP/pages.json")
+          branch=$(jq -r '.source.branch // ""' "$RUNNER_TEMP/pages.json")
+          path=$(jq -r '.source.path // ""' "$RUNNER_TEMP/pages.json")
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "path=$path" >> "$GITHUB_OUTPUT"
+          if [ "$mode" != workflow ]; then
+            test "$mode" = legacy && test "$branch" = main && { test "$path" = / || test "$path" = /docs; }
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: portfolio-store-v2-built-site
+          run-id: 47745533104
+          github-token: ${{ github.token }}
+          path: publish
+      - name: Validate exact approved production bundle
+        run: |
+          set -euo pipefail
+          test -s publish/index.html
+          test -s publish/models/storefront.glb
+          test -s publish/models/floor-ao.png
+          grep -q 'Portfolio Store' publish/index.html
+          python3 - <<'PY'
+          import pathlib,re
+          p=pathlib.Path('publish')
+          html=(p/'index.html').read_text()
+          scripts=re.findall(r'<script[^>]+src="([^"]+)"',html)
+          assert scripts and all((p/s.removeprefix('./')).is_file() for s in scripts),scripts
+          assert (p/'models/storefront.glb').read_bytes()[:4]==b'glTF'
+          assert (p/'models/floor-ao.png').read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
+          PY
+          printf '%s\n' '{"release":"directors-cut","approved_source":"57e5c7071b26ef615efa159d0577db24b3acde7e","verified_ci":47745533104}' > publish/release.json
+          touch publish/.nojekyll
+      - name: Retain previous store fallback path
+        run: |
+          mkdir -p publish/portfolio-store
+          cp -a portfolio-store/. publish/portfolio-store/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: directors-cut-publish-ready
+          path: publish/
+          include-hidden-files: true
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.source.outputs.mode == 'workflow'
+        with:
+          path: publish
+  deploy:
+    if: needs.prepare.outputs.mode == 'workflow'
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+      - name: Verify public release and binary assets
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          site="${SITE%/}"
+          curl --fail --silent --show-error --retry 6 --retry-all-errors "$site/release.json?release=$GITHUB_SHA" | jq -e '.approved_source=="57e5c7071b26ef615efa159d0577db24b3acde7e"'
+          curl -fsSL "$site/?release=$GITHUB_SHA" -o /tmp/live.html
+          grep -q 'Portfolio Store' /tmp/live.html
+          curl -fsSL "$site/models/storefront.glb" -o /tmp/live.glb
+          curl -fsSL "$site/models/floor-ao.png" -o /tmp/live.png
+          python3 - <<'PY'
+          import pathlib
+          assert pathlib.Path('/tmp/live.glb').read_bytes()[:4]==b'glTF'
+          assert pathlib.Path('/tmp/live.png').read_bytes()[:8]==b'\x89PNG\r\n\x1a\n'
+          PY
+  stage-legacy:
+    if: needs.prepare.outputs.mode == 'legacy'
+    needs: prepare
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: directors-cut-publish-ready
+          path: "${{ runner.temp }}/directors-cut-publish"
+      - name: Stage compiled static site for connector promotion
+        env:
+          SOURCE_PATH: ${{ needs.prepare.outputs.path }}
+        run: |
+          set -euo pipefail
+          test "$SOURCE_PATH" = / || test "$SOURCE_PATH" = /docs
+          dest="."
+          if [ "$SOURCE_PATH" = /docs ]; then dest=docs; mkdir -p "$dest"; fi
+          cp -a "$RUNNER_TEMP/directors-cut-publish/." "$dest/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$dest"
+          git commit -m "Publish verified Director's Cut static bundle"
+          git push origin HEAD:refs/heads/release/directors-cut-static
+          echo "Prepared static publication commit: $(git rev-parse HEAD)"
+          echo "Promote this commit to main with an authorized non-Actions-token ref update; the Pages source is main:$SOURCE_PATH."
