@@ -130,7 +130,15 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  const obs=new ResizeObserver(resize);obs.observe(host);resize();
  controls.addEventListener('change',()=>{dirty=true});
  renderer.domElement.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY]});
- function pick(e:PointerEvent){if(held)return;const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);return ray.intersectObjects([...physicalTapes,...targets],false)[0]?.object.userData.zone as string|undefined}
+ function pick(e:PointerEvent){if(held)return;const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);
+ const hits=ray.intersectObjects([...physicalTapes,...targets],false);const first=hits[0];if(!first)return;
+ // A tape should not be selectable through opaque architecture. Markers and general
+ // destinations keep their broad navigation hitboxes for convenience.
+ if(String(first.object.userData.zone).startsWith('tape:')){
+  const obstacles=ray.intersectObjects(meshes.filter(m=>m.parent&&m.visible&&!physicalTapes.includes(m)),false);
+  if(obstacles.some(h=>h.distance<first.distance-.02))return hits.find(h=>!String(h.object.userData.zone).startsWith('tape:'))?.object.userData.zone as string|undefined;
+ }
+ return first.object.userData.zone as string|undefined}
  let lastDragX=0;
  renderer.domElement.addEventListener('pointerdown',e=>{lastDragX=e.clientX;if(held)renderer.domElement.setPointerCapture(e.pointerId)});
  function rotateTape(delta:number){if(!held)return;rotation+=delta;held.rotation.y=rotation;renderer.domElement.dataset.tapeAngle=String(Math.round(rotation*180/Math.PI));dirty=true}
