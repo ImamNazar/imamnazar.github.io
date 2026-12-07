@@ -1,0 +1,53 @@
+name: Portfolio Store 2.0 prototype
+on:
+  pull_request:
+    paths:
+      - 'portfolio-store-v2/**'
+      - '.github/workflows/portfolio-store-v2.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  prototype:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: portfolio-store-v2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - name: Install Blender
+        run: sudo apt-get update -qq && sudo apt-get install -y blender python3-numpy
+      - name: Generate original architectural assets
+        run: |
+          mkdir -p art/generated public/models
+          PYTHONPATH=/usr/lib/python3/dist-packages blender -b -t 2 --python-use-system-env --python-exit-code 1 --python art/build_storefront.py -- art/generated/storefront.glb
+          test -s art/generated/storefront.glb
+          cp art/generated/storefront.glb public/models/
+          python3 art/bake_floor_ao.py art/generated/floor-ao.png
+          test -s art/generated/floor-ao.png
+          cp art/generated/floor-ao.png public/models/
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: node smoke.mjs
+      - run: node release-audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portfolio-store-v2-browser-previews
+          path: portfolio-store-v2/test-artifacts/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: portfolio-store-v2-authored-assets
+          path: portfolio-store-v2/art/generated/
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: portfolio-store-v2-built-site
+          path: portfolio-store-v2/dist/
