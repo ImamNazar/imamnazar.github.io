@@ -30,6 +30,7 @@ def finish(o,name,m):
     o.name=name;o.data.materials.append(m);return o
 def bevel(o, amount=.025, segments=3):
     b=o.modifiers.new('Soft machined edges','BEVEL');b.width=amount;b.segments=segments
+    if hasattr(o.data,'use_auto_smooth'):o.data.use_auto_smooth=True
     n=o.modifiers.new('Weighted corner normals','WEIGHTED_NORMAL')
     return o
 def box(name,x,y,z,w,h,d,m,b=.025):
