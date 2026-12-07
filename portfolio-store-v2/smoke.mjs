@@ -48,6 +48,7 @@ try{
   await page.getByRole('button',{name:'Inspect physical tape'}).click();
   await page.locator('#tapeControls:not([hidden])').waitFor();
   assert.equal(await page.locator('canvas').getAttribute('data-held-tape'),'9');
+  assert.equal(await page.locator('canvas').getAttribute('data-markers'),'hidden');
   await page.locator('#tapeRight').click();
   assert.equal(await page.locator('canvas').getAttribute('data-tape-angle'),'45');
   await page.locator('#tapeFlip').click();
@@ -60,6 +61,7 @@ try{
   await page.locator('#worldScreenControls:not([hidden])').waitFor();
   assert.equal(await page.locator('canvas').getAttribute('data-loaded-tape'),'9');
   assert.equal(await page.locator('#tapeControls').isVisible(),false);
+  assert.equal(await page.locator('canvas').getAttribute('data-markers'),'visible');
   await page.locator('#worldNext').click();
   assert.match(await page.locator('#worldScreenCaption').textContent(),/chapter 2/);
   await page.locator('#worldExit').click();
