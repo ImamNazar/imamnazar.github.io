@@ -25,7 +25,7 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  if(!compact){try{composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));bloom=new UnrealBloomPass(new T.Vector2(1,1),.23,.5,1.15);composer.addPass(bloom);composer.addPass(new OutputPass());}catch{composer?.dispose();composer=undefined;bloom=undefined}}
  renderer.domElement.dataset.quality=composer?'cinematic':'efficient';
  const hemi=new T.HemisphereLight(0xdbe9cf,0x4b3226,1.35);scene.add(hemi);
- const key=new T.DirectionalLight(0xffd7a0,2.35);key.position.set(3,10,7);key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:.1,far:30});key.shadow.normalBias=.035;scene.add(key);
+ const key=new T.DirectionalLight(0xffd7a0,2.35);key.position.set(3,10,7);key.castShadow=true;key.shadow.mapSize.set(compact?512:1024,compact?512:1024);Object.assign(key.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:.1,far:30});key.shadow.normalBias=.035;scene.add(key);
  const fill=new T.DirectionalLight(0x83b9be,1.25);fill.position.set(-8,5,-6);scene.add(fill);
  const mat=(c:number,rough=.83,metal=0)=>new T.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
  const wood=mat(0x81543a),edge=mat(0xb08b60),cream=mat(0xcbb58c),dark=mat(0x27362f),green=mat(0x416459),brick=mat(0x825a46),glass=mat(0x52786b,.21,.15),asphalt=mat(0x4a514a,.32,.15);
@@ -33,8 +33,17 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  const glow=new T.MeshStandardMaterial({color:0xffc48c,emissive:0xff9c5f,emissiveIntensity:2.3,roughness:.5});
  const tealGlow=new T.MeshStandardMaterial({color:0x95dbc0,emissive:0x56ad99,emissiveIntensity:1.15});
  const palette=[0x9f6759,0xd5b379,0x4d7465,0x7e657e,0x66829b,0xb7a381,0x9d7b46].map(c=>mat(c));
- const meshes:T.Mesh[]=[];const targets:T.Object3D[]=[];const geometryCache=new Map<string,T.BoxGeometry>();
+ const meshes:T.Mesh[]=[];const targets:T.Object3D[]=[];const staticBatches:T.InstancedMesh[]=[];const geometryCache=new Map<string,T.BoxGeometry>();
  function box(x:number,y:number,z:number,w:number,h:number,d:number,m:T.Material,parent:T.Object3D=root){const k=[w,h,d].join(',');let geo=geometryCache.get(k);if(!geo){geo=new T.BoxGeometry(w,h,d);geometryCache.set(k,geo)}const o=new T.Mesh(geo,m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);meshes.push(o);return o}
+ // Batch only explicitly static geometry. Keep physical project tapes, animated
+ // props and replaceable fallback meshes separate so selection remains correct.
+ function batchStatic(items:T.Mesh[]){const groups=new Map<T.Material,T.Mesh[]>();for(const m of items){if(Array.isArray(m.material)||m.parent!==root)continue;const g=groups.get(m.material)||[];g.push(m);groups.set(m.material,g)}
+ const unit=new T.BoxGeometry(1,1,1),matrix=new T.Matrix4(),position=new T.Vector3(),scale=new T.Vector3(),quaternion=new T.Quaternion();
+ let removed=0;for(const [material,group] of groups){if(group.length<3)continue;const inst=new T.InstancedMesh(unit,material,group.length);inst.castShadow=inst.receiveShadow=true;
+ group.forEach((m,i)=>{const dims=(m.geometry as T.BoxGeometry).parameters;position.copy(m.position);quaternion.copy(m.quaternion);scale.set(dims.width*m.scale.x,dims.height*m.scale.y,dims.depth*m.scale.z);matrix.compose(position,quaternion,scale);inst.setMatrixAt(i,matrix);m.removeFromParent();removed++});inst.instanceMatrix.needsUpdate=true;inst.computeBoundingSphere();root.add(inst);staticBatches.push(inst)}
+ renderer.domElement.dataset.batchedMeshes=String(Number(renderer.domElement.dataset.batchedMeshes||0)+removed);
+ renderer.domElement.dataset.staticBatches=String(staticBatches.length);
+ }
  function cylinder(x:number,y:number,z:number,r:number,h:number,m:T.Material,parent:T.Object3D=root){const o=new T.Mesh(new T.CylinderGeometry(r,r,h,24),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;parent.add(o);return o}
  function sphere(x:number,y:number,z:number,r:number,m:T.Material,parent:T.Object3D=root){const o=new T.Mesh(new T.SphereGeometry(r,16,12),m);o.position.set(x,y,z);o.castShadow=true;parent.add(o);return o}
  function target(x:number,y:number,z:number,w:number,h:number,d:number,zone:string){const o=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));o.position.set(x,y,z);o.userData.zone=zone;root.add(o);targets.push(o);return o}
@@ -42,7 +51,7 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  function sign(title:string,sub:string,x:number,y:number,z:number,w:number,h:number,rot=0){const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:textTexture(title,sub,'#233b32','#f3d2a0'),emissive:0x64503a,emissiveIntensity:.25,side:T.DoubleSide}));o.position.set(x,y,z);o.rotation.y=rot;root.add(o);return o}
  // Architectural plinth, wet street and individually laid pavement.
  box(0,-.34,0,10.7,.65,8.8,dark);box(0,.02,0,10.7,.12,8.8,asphalt);
- for(let i=0;i<14;i++)for(let j=0;j<3;j++)box(-4.87+i*.75,.10,2.6+j*.57,.735,.08,.55,(i+j)%2?paving:edge);
+ const pavementStart=meshes.length;for(let i=0;i<14;i++)for(let j=0;j<3;j++)box(-4.87+i*.75,.10,2.6+j*.57,.735,.08,.55,(i+j)%2?paving:edge);batchStatic(meshes.slice(pavementStart));
  // Shallow planar reflective strips on the exposed wet pavement.
  // Desktop only: the direct mobile renderer keeps its existing material response.
  if(!compact){
@@ -51,7 +60,7 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  }
  renderer.domElement.dataset.reflection=reflections.length?'planar':'environment';
  box(0,.13,-.64,8.3,.18,5.75,wood);
- for(let i=0;i<14;i++)for(let j=0;j<10;j++)box(-3.88+i*.59,.235,-3.26+j*.55,.575,.035,.535,(i+j)%2?tileLight:floorDark);
+ const tilesStart=meshes.length;for(let i=0;i<14;i++)for(let j=0;j<10;j++)box(-3.88+i*.59,.235,-3.26+j*.55,.575,.035,.535,(i+j)%2?tileLight:floorDark);batchStatic(meshes.slice(tilesStart));
  // Two solid walls and an open cutaway roof perimeter.
  box(0,2.05,-3.53,8.5,3.68,.25,brick);box(-4.2,2.05,-.65,.25,3.68,5.75,brick);
  // Beaded dado and painted wall panels add a real architectural scale.
@@ -77,7 +86,7 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  for(const y of [1.4,2.25,3.1])box(-3.99,y,-.55,.08,.065,2.38,edge);
  // Shelves of tapes, readable signs and featured cover faces.
  function shelf(x:number,z:number,w:number,seed:number){box(x,1.64,z,w,2.7,.16,wood);for(const side of [-1,1])box(x+side*(w/2-.06),1.64,z+.23,.12,2.7,.63,wood);for(let r=0;r<4;r++){let y=.51+r*.58;box(x,y,z+.25,w,.09,.68,edge);for(let i=0;i<Math.floor(w/.155)-1;i++){const xx=x-w/2+.15+i*.155,ht=.32+((i*7+r)%6)*.018;box(xx,y+.05+ht/2,z+.29,.135,ht,.3,palette[(i+r+seed)%palette.length]);box(xx,y+.11+ht/2,z+.447,.077,.13,.012,cream)}}box(x,3.03,z+.25,w,.12,.65,wood)}
- shelf(-2.05,-2.96,3.15,0);shelf(2.0,-2.96,3.05,3);
+ const shelfStart=meshes.length;shelf(-2.05,-2.96,3.15,0);shelf(2.0,-2.96,3.05,3);batchStatic(meshes.slice(shelfStart));
  sign('NEW RELEASES','PROJECT COLLECTION',-2.05,3.17,-2.58,2.65,.39);sign('THE CLASSICS','DIGITAL ARCHIVE',2,3.17,-2.58,2.65,.39);
  target(-2.0,1.7,-2.58,3.3,2.6,.8,'projects');
  // Freestanding staff picks table and original cover art.
@@ -148,7 +157,7 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  // A tape should not be selectable through opaque architecture. Markers and general
  // destinations keep their broad navigation hitboxes for convenience.
  if(String(first.object.userData.zone).startsWith('tape:')){
-  const obstacles=ray.intersectObjects(meshes.filter(m=>m.parent&&m.visible&&!physicalTapes.includes(m)),false);
+  const obstacles=ray.intersectObjects([...meshes.filter(m=>m.parent&&m.visible&&!physicalTapes.includes(m)),...staticBatches],false);
   if(obstacles.some(h=>h.distance<first.distance-.02))return hits.find(h=>!String(h.object.userData.zone).startsWith('tape:'))?.object.userData.zone as string|undefined;
  }
  return first.object.userData.zone as string|undefined}
@@ -162,7 +171,7 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  function ejectTape(){if(cartridge){gsap.killTweensOf(cartridge.position);cartridge.removeFromParent()}cartridge=undefined;delete renderer.domElement.dataset.loadedTape;dirty=true}
  renderer.domElement.addEventListener('pointermove',e=>{if(held){if(e.buttons&1){rotateTape((e.clientX-lastDragX)*.012);lastDragX=e.clientX}renderer.domElement.style.cursor='grab';return}renderer.domElement.style.cursor=pick(e)?'pointer':'grab'});
  renderer.domElement.addEventListener('pointerup',e=>{if(held)return;if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;const zone=pick(e);if(zone)onZone(zone)});
- let lastAmbient=0,ambientTime=0;function tick(time:number){if(disposed)return;raf=requestAnimationFrame(tick);if(document.hidden)return;controls.update();if(!paused&&time-lastAmbient>=50){const dt=lastAmbient?Math.min(.1,(time-lastAmbient)/1000):0;lastAmbient=time;ambientTime+=dt;const t=ambientTime;const step=Math.sin(t*8);cat.position.x=-.55+Math.sin(t*.36)*.60;cat.rotation.y=Math.cos(t*.36)>=0?0:Math.PI;catHit.position.x=cat.position.x;tail.rotation.z=.9+Math.sin(t*2.2)*.20;paws.forEach((p,i)=>{p.position.y=.065+Math.max(0,Math.sin(t*8+(i===0||i===3?0:Math.PI)))*.035});body.position.y=.17+.009*Math.abs(step);reels.forEach((r,i)=>r.rotation.z=t*(i===0?.65:-.48));renderer.domElement.dataset.ambientFrame=String(Math.floor(t*20));dirty=true}if(dirty){if(composer){renderer.info.autoReset=false;renderer.info.reset();composer.render();renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.info.autoReset=true}else{renderer.render(scene,camera);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles)}dirty=false}}
+ let lastAmbient=0,ambientTime=0;function tick(time:number){if(disposed)return;raf=requestAnimationFrame(tick);if(document.hidden)return;controls.update();if(!paused&&time-lastAmbient>=(compact?83:50)){const dt=lastAmbient?Math.min(.1,(time-lastAmbient)/1000):0;lastAmbient=time;ambientTime+=dt;const t=ambientTime;const step=Math.sin(t*8);cat.position.x=-.55+Math.sin(t*.36)*.60;cat.rotation.y=Math.cos(t*.36)>=0?0:Math.PI;catHit.position.x=cat.position.x;tail.rotation.z=.9+Math.sin(t*2.2)*.20;paws.forEach((p,i)=>{p.position.y=.065+Math.max(0,Math.sin(t*8+(i===0||i===3?0:Math.PI)))*.035});body.position.y=.17+.009*Math.abs(step);reels.forEach((r,i)=>r.rotation.z=t*(i===0?.65:-.48));renderer.domElement.dataset.ambientFrame=String(Math.floor(t*20));dirty=true}if(dirty){if(composer){renderer.info.autoReset=false;renderer.info.reset();composer.render();renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.domElement.dataset.drawCalls=String(renderer.info.render.calls);renderer.info.autoReset=true}else{renderer.render(scene,camera);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.domElement.dataset.drawCalls=String(renderer.info.render.calls)}dirty=false}}
  renderer.domElement.dataset.assetState='fallback';
  const modelURL=new URL(import.meta.env.BASE_URL+'models/storefront.glb',document.baseURI).href;
  new GLTFLoader().load(modelURL,gltf=>{if(disposed)return;gltf.scene.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true;for(const m of (Array.isArray(o.material)?o.material:[o.material])){if(m instanceof T.MeshStandardMaterial){m.envMapIntensity=.6;const n=m.name.toLowerCase();if(n.includes('canvas'))surfaces.apply(m,'canvas',.018);else if(n.includes('enamel'))surfaces.apply(m,'enamel',.009)}}}});root.add(gltf.scene);root.updateMatrixWorld(true);
@@ -170,6 +179,6 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  const reelParts:T.Object3D[]=[];gltf.scene.traverse(o=>{if(o instanceof T.Mesh&&/^(Reel|Wound.film.spool)/i.test(o.name))reelParts.push(o)});
  if(reelParts.length>=2){reels.length=0;const centers=[-2.79,-2.31];for(const x of centers){const pivot=new T.Group();pivot.position.set(x,4.75,-3.295);root.add(pivot);reels.push(pivot)}root.updateMatrixWorld(true);for(const o of reelParts){const p=o.getWorldPosition(new T.Vector3());reels[p.x< -2.55?0:1].attach(o)}renderer.domElement.dataset.projectorReels='authored'}else{renderer.domElement.dataset.projectorReels='static'}
  for(const part of replacementParts)part.removeFromParent();renderer.domElement.dataset.assetState='authored';dirty=true},undefined,()=>{renderer.domElement.dataset.assetState='fallback';dirty=true});
- raf=requestAnimationFrame(tick);renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;cancelAnimationFrame(raf);obs.disconnect();controls.dispose();composer?.dispose();envTarget.dispose();surfaces.dispose();shade.dispose();television.dispose();computer.dispose();tapes.dispose();for(const map of artMaps)map.dispose();for(const r of reflections)r.dispose();gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);renderer.domElement.remove();host.dispatchEvent(new Event('worldlost'))});
+ raf=requestAnimationFrame(tick);renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;cancelAnimationFrame(raf);obs.disconnect();controls.dispose();composer?.dispose();envTarget.dispose();surfaces.dispose();shade.dispose();television.dispose();computer.dispose();tapes.dispose();for(const mesh of staticBatches)mesh.dispose();for(const geo of new Set(staticBatches.map(m=>m.geometry)))geo.dispose();for(const map of artMaps)map.dispose();for(const r of reflections)r.dispose();gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);renderer.domElement.remove();host.dispatchEvent(new Event('worldlost'))});
  return {select,reset,inspectTape,rotateTape,closeTape,loadTape,ejectTape,showScreen(label:string,title:string,body:string,footer:string){television.show(label,title,body,footer);renderer.domElement.dataset.screenTitle=title;dirty=true},showComputer(label:string,title:string,body:string,footer:string){computer.show(label,title,body,footer);renderer.domElement.dataset.computerTitle=title;dirty=true},setPaused(v:boolean){paused=v;lastAmbient=0;controls.enableDamping=!v;if(v){if(cartridge){gsap.killTweensOf(cartridge.position);cartridge.position.z=.08}gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target)}dirty=true},setNight(v:boolean){after=v;scene.background=new T.Color(after?0x111f1b:0x23332a);scene.environmentIntensity=after?.35:.48;hemi.intensity=after?.58:1.35;key.intensity=after?.86:2.35;fill.intensity=after?1.55:1.25;lamps.forEach(l=>l.intensity=after?24:14);if(bloom)bloom.strength=after?.42:.23;dirty=true}};
 }
