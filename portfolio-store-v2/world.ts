@@ -2,18 +2,30 @@ import * as T from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {gsap} from 'gsap';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {EffectComposer} from 'three/addons/postprocessing/EffectComposer.js';
+import {RenderPass} from 'three/addons/postprocessing/RenderPass.js';
+import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
+import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
+import {createSurfaces,contactShadow} from './surfaces';
 
 export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
  renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(max-width:650px)').matches?1.25:1.65));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.outputColorSpace=T.SRGBColorSpace;host.append(renderer.domElement);
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(38,1,.1,100);const origin=new T.Vector3(12,10,15),look=new T.Vector3(0,1.5,0);camera.position.copy(origin);
+ const compact=matchMedia('(max-width:650px), (max-height:500px)').matches;const scene=new T.Scene();scene.background=new T.Color(0x23332a);const surfaces=createSurfaces();const camera=new T.PerspectiveCamera(38,1,.1,100);const origin=new T.Vector3(12,10,15),look=new T.Vector3(0,1.5,0);camera.position.copy(origin);
  const controls=new OrbitControls(camera,renderer.domElement);controls.target.copy(look);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=9;controls.maxDistance=32;controls.minPolarAngle=.45;controls.maxPolarAngle=1.40;controls.update();
  const root=new T.Group();scene.add(root);const replacementParts:T.Object3D[]=[];
+ // A small prefiltered environment provides soft highlights without a live reflection camera.
+ const pmrem=new T.PMREMGenerator(renderer);const studio=new RoomEnvironment();const envTarget=pmrem.fromScene(studio,.06);studio.dispose();pmrem.dispose();scene.environment=envTarget.texture;scene.environmentIntensity=.48;
+ let composer:EffectComposer|undefined;let bloom:UnrealBloomPass|undefined;
+ if(!compact){try{composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));bloom=new UnrealBloomPass(new T.Vector2(1,1),.23,.5,1.15);composer.addPass(bloom);composer.addPass(new OutputPass());}catch{composer?.dispose();composer=undefined;bloom=undefined}}
+ renderer.domElement.dataset.quality=composer?'cinematic':'efficient';
  const hemi=new T.HemisphereLight(0xdbe9cf,0x4b3226,2.0);scene.add(hemi);
  const key=new T.DirectionalLight(0xffd7a0,3.2);key.position.set(3,10,7);key.castShadow=true;key.shadow.mapSize.set(1024,1024);Object.assign(key.shadow.camera,{left:-9,right:9,top:9,bottom:-9,near:.1,far:30});key.shadow.normalBias=.035;scene.add(key);
  const fill=new T.DirectionalLight(0x83b9be,1.8);fill.position.set(-8,5,-6);scene.add(fill);
  const mat=(c:number,rough=.83,metal=0)=>new T.MeshStandardMaterial({color:c,roughness:rough,metalness:metal});
  const wood=mat(0x81543a),edge=mat(0xb08b60),cream=mat(0xcbb58c),dark=mat(0x27362f),green=mat(0x416459),brick=mat(0x825a46),glass=mat(0x52786b,.21,.15),asphalt=mat(0x4a514a,.32,.15);
+ surfaces.apply(wood,'walnut',.023);surfaces.apply(edge,'walnut',.017);surfaces.apply(cream,'ceramic',.012);surfaces.apply(green,'enamel',.014);surfaces.apply(brick,'plaster',.032);surfaces.apply(asphalt,'pavement',.018);const floorDark=surfaces.apply(mat(0x27362f,.55),'ceramic',.012);const tileLight=surfaces.apply(mat(0xcbb58c,.47),'ceramic',.012);const paving=surfaces.apply(mat(0x89765a,.72),'pavement',.026);
  const glow=new T.MeshStandardMaterial({color:0xffc48c,emissive:0xff9c5f,emissiveIntensity:2.3,roughness:.5});
  const tealGlow=new T.MeshStandardMaterial({color:0x95dbc0,emissive:0x56ad99,emissiveIntensity:1.15});
  const palette=[0x9f6759,0xd5b379,0x4d7465,0x7e657e,0x66829b,0xb7a381,0x9d7b46].map(c=>mat(c));
@@ -26,11 +38,16 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  function sign(title:string,sub:string,x:number,y:number,z:number,w:number,h:number,rot=0){const o=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:textTexture(title,sub,'#233b32','#f3d2a0'),emissive:0x64503a,emissiveIntensity:.25,side:T.DoubleSide}));o.position.set(x,y,z);o.rotation.y=rot;root.add(o);return o}
  // Architectural plinth, wet street and individually laid pavement.
  box(0,-.34,0,10.7,.65,8.8,dark);box(0,.02,0,10.7,.12,8.8,asphalt);
- for(let i=0;i<14;i++)for(let j=0;j<3;j++)box(-4.87+i*.75,.10,2.6+j*.57,.735,.08,.55,(i+j)%2?cream:edge);
+ for(let i=0;i<14;i++)for(let j=0;j<3;j++)box(-4.87+i*.75,.10,2.6+j*.57,.735,.08,.55,(i+j)%2?paving:edge);
  box(0,.13,-.64,8.3,.18,5.75,wood);
- for(let i=0;i<14;i++)for(let j=0;j<10;j++)box(-3.88+i*.59,.235,-3.26+j*.55,.575,.035,.535,(i+j)%2?cream:dark);
+ for(let i=0;i<14;i++)for(let j=0;j<10;j++)box(-3.88+i*.59,.235,-3.26+j*.55,.575,.035,.535,(i+j)%2?tileLight:floorDark);
  // Two solid walls and an open cutaway roof perimeter.
  box(0,2.05,-3.53,8.5,3.68,.25,brick);box(-4.2,2.05,-.65,.25,3.68,5.75,brick);
+ // Beaded dado and painted wall panels add a real architectural scale.
+ box(0,.57,-3.365,8.35,.65,.08,green);box(-4.035,.57,-.65,.08,.65,5.65,green);
+ box(0,.93,-3.315,8.35,.085,.12,edge);box(-3.985,.93,-.65,.12,.085,5.65,edge);
+ for(let i=0;i<14;i++)box(-3.96+i*.61,.57,-3.308,.035,.58,.02,edge);
+ for(let i=0;i<9;i++)box(-3.978,.57,-3.1+i*.61,.02,.58,.035,edge);
  for(let i=0;i<13;i++){box(-3.95+i*.65,3.8,-3.37,.59,.15,.12,edge);box(-4.04,3.78,-3.25+i*.43,.12,.14,.38,edge)}
  box(0,3.93,-3.4,8.65,.28,.55,green);box(-4.13,3.93,-.72,.55,.28,5.85,green);
  box(0,3.72,2.19,8.65,.45,.56,green);box(4.12,3.72,-.64,.52,.45,5.75,green);
@@ -77,6 +94,9 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  box(-2.8,.47,3.46,.58,.7,.44,wood);sign('OPEN','LATE',-2.8,.64,3.7,.46,.43);box(3.18,.43,3.54,.52,.64,.43,dark);sign('RETURN','TAPES',3.18,.51,3.77,.45,.36);
  const projector=new T.Group();projector.position.set(-2.55,4.17,-3.32);root.add(projector);replacementParts.push(projector);box(0,.22,0,.76,.43,.38,dark,projector);for(const x of [-.22,.22]){const reel=cylinder(x,.56,0,.23,.07,edge,projector);reel.rotation.x=Math.PI/2;for(let i=0;i<5;i++){const a=i*Math.PI*2/5;const hole=cylinder(x+Math.cos(a)*.13,.56+Math.sin(a)*.13,.041,.044,.015,dark,projector);hole.rotation.x=Math.PI/2}}const lens=cylinder(.45,.22,0,.15,.20,glow,projector);lens.rotation.z=Math.PI/2;
  const cat=new T.Group();cat.position.set(-.55,.26,1.65);root.add(cat);const fur=mat(0x332b27);let body=sphere(0,.17,0,.19,fur,cat);body.scale.set(1.45,.8,.75);sphere(.22,.27,0,.13,fur,cat);for(const z of [-.075,.075]){const ear=new T.Mesh(new T.ConeGeometry(.07,.16,4),fur);ear.position.set(.22,.41,z);cat.add(ear)}for(const x of [-.12,.13])for(const z of [-.08,.08])box(x,.065,z,.07,.13,.07,fur,cat);const tail=cylinder(-.31,.24,0,.035,.28,fur,cat);tail.rotation.z=.9;
+ // Authored soft contact-shadow decals complement the dynamic directional shadow map.
+ const shade=contactShadow();const shadeMat=new T.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false,opacity:.75,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+ for(const [x,z,w,d] of [[-2.05,-2.62,3.8,1.3],[2,-2.62,3.7,1.3],[-2.2,.44,2.7,1.5],[2.56,.73,2.9,1.5],[.04,-1.95,1.9,1.25]]){const o=new T.Mesh(new T.PlaneGeometry(w,d),shadeMat);o.rotation.x=-Math.PI/2;o.position.set(x,.255,z);root.add(o)}
  const lamps:T.PointLight[]=[];for(const x of [-2.4,0,2.4]){cylinder(x,3.32,-.85,.18,.13,wood);cylinder(x,3.24,-.85,.14,.04,glow);const l=new T.PointLight(0xffbc7a,14,6,2);l.position.set(x,3.16,-.85);scene.add(l);lamps.push(l)}
  // Marker sprites are in world space, not just overlaid HTML.
  const badge=(label:string,zone:string,x:number,y:number,z:number)=>{const tex=textTexture(label,'SELECT','#233b32','#f3d2a0');const o=new T.Sprite(new T.SpriteMaterial({map:tex,depthTest:false}));o.position.set(x,y,z);o.scale.set(1.13,.28,1);o.userData.zone=zone;root.add(o);targets.push(o)};
@@ -85,17 +105,17 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  const views:Record<string,[number[],number[]]>={projects:[[2.1,5.3,8.2],[-2,1.25,-1]],screening:[[3.4,4.5,6.6],[0,1.5,-1.6]],checkout:[[8,5.1,5.8],[2.4,1.2,.6]],about:[[7,4.7,5],[2.4,1.65,.7]]};
  function select(zone:string){const v=views[zone];if(!v)return;gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);if(paused){camera.position.fromArray(v[0]);controls.target.fromArray(v[1]);controls.update();dirty=true}else{gsap.to(camera.position,{x:v[0][0],y:v[0][1],z:v[0][2],duration:1.15,ease:'power3.inOut',onUpdate:()=>{dirty=true}});gsap.to(controls.target,{x:v[1][0],y:v[1][1],z:v[1][2],duration:1.15,ease:'power3.inOut',onUpdate:()=>{dirty=true}})}}
  function reset(){gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);camera.position.copy(origin);controls.target.copy(look);controls.update();dirty=true}
- function resize(){const w=host.clientWidth,h=host.clientHeight;if(w<1||h<1)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w/h<.9?52:38;camera.updateProjectionMatrix();dirty=true}
+ function resize(){const w=host.clientWidth,h=host.clientHeight;if(w<1||h<1)return;renderer.setSize(w,h,false);composer?.setSize(w,h);camera.aspect=w/h;camera.fov=w/h<.9?52:38;camera.updateProjectionMatrix();dirty=true}
  const obs=new ResizeObserver(resize);obs.observe(host);resize();
  controls.addEventListener('change',()=>{dirty=true});
  renderer.domElement.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY]});
  function pick(e:PointerEvent){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);return ray.intersectObjects(targets,false)[0]?.object.userData.zone as string|undefined}
  renderer.domElement.addEventListener('pointermove',e=>{renderer.domElement.style.cursor=pick(e)?'pointer':'grab'});
  renderer.domElement.addEventListener('pointerup',e=>{if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;const zone=pick(e);if(zone)onZone(zone)});
- let lastAmbient=0;function tick(time:number){if(disposed)return;raf=requestAnimationFrame(tick);if(document.hidden)return;controls.update();if(!paused&&time-lastAmbient>=50){lastAmbient=time;cat.position.x=-.55+Math.sin(time*.0005)*.32;tail.rotation.z=.9+Math.sin(time*.003)*.18;dirty=true}if(dirty){renderer.render(scene,camera);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);dirty=false}}
+ let lastAmbient=0;function tick(time:number){if(disposed)return;raf=requestAnimationFrame(tick);if(document.hidden)return;controls.update();if(!paused&&time-lastAmbient>=50){lastAmbient=time;cat.position.x=-.55+Math.sin(time*.0005)*.32;tail.rotation.z=.9+Math.sin(time*.003)*.18;dirty=true}if(dirty){if(composer){renderer.info.autoReset=false;renderer.info.reset();composer.render();renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.info.autoReset=true}else{renderer.render(scene,camera);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles)}dirty=false}}
  renderer.domElement.dataset.assetState='fallback';
  const modelURL=new URL(import.meta.env.BASE_URL+'models/storefront.glb',document.baseURI).href;
- new GLTFLoader().load(modelURL,gltf=>{if(disposed)return;gltf.scene.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true}});root.add(gltf.scene);for(const part of replacementParts)part.removeFromParent();renderer.domElement.dataset.assetState='authored';dirty=true},undefined,()=>{renderer.domElement.dataset.assetState='fallback';dirty=true});
- raf=requestAnimationFrame(tick);renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;cancelAnimationFrame(raf);obs.disconnect();controls.dispose();gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);renderer.domElement.remove();host.dispatchEvent(new Event('worldlost'))});
- return {select,reset,setPaused(v:boolean){paused=v;controls.enableDamping=!v;if(v){gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target)}dirty=true},setNight(v:boolean){after=v;hemi.intensity=after?.7:2;key.intensity=after?1.15:3.2;fill.intensity=after?2.1:1.8;lamps.forEach(l=>l.intensity=after?24:14);dirty=true}};
+ new GLTFLoader().load(modelURL,gltf=>{if(disposed)return;gltf.scene.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true;for(const m of (Array.isArray(o.material)?o.material:[o.material])){if(m instanceof T.MeshStandardMaterial){m.envMapIntensity=.6;const n=m.name.toLowerCase();if(n.includes('canvas'))surfaces.apply(m,'canvas',.018);else if(n.includes('enamel'))surfaces.apply(m,'enamel',.009)}}}});root.add(gltf.scene);for(const part of replacementParts)part.removeFromParent();renderer.domElement.dataset.assetState='authored';dirty=true},undefined,()=>{renderer.domElement.dataset.assetState='fallback';dirty=true});
+ raf=requestAnimationFrame(tick);renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;cancelAnimationFrame(raf);obs.disconnect();controls.dispose();composer?.dispose();envTarget.dispose();surfaces.dispose();shade.dispose();gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);renderer.domElement.remove();host.dispatchEvent(new Event('worldlost'))});
+ return {select,reset,setPaused(v:boolean){paused=v;controls.enableDamping=!v;if(v){gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target)}dirty=true},setNight(v:boolean){after=v;scene.background=new T.Color(after?0x111f1b:0x23332a);scene.environmentIntensity=after?.35:.48;hemi.intensity=after?.7:2;key.intensity=after?1.15:3.2;fill.intensity=after?2.1:1.8;lamps.forEach(l=>l.intensity=after?24:14);if(bloom)bloom.strength=after?.42:.23;dirty=true}};
 }
