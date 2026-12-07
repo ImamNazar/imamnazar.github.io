@@ -10,13 +10,14 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {createSurfaces,contactShadow} from './surfaces';
 import {Reflector} from 'three/addons/objects/Reflector.js';
 import {makeDisplay} from './displays';
+import {createTapeLibrary} from './tapes';
 
 export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  const renderer=new T.WebGLRenderer({antialias:true,alpha:true,powerPreference:'low-power'});
  renderer.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(max-width:650px)').matches?1.25:1.65));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.outputColorSpace=T.SRGBColorSpace;host.append(renderer.domElement);
  const compact=matchMedia('(max-width:650px), (max-height:500px)').matches;const scene=new T.Scene();scene.background=new T.Color(0x23332a);const surfaces=createSurfaces();const camera=new T.PerspectiveCamera(38,1,.1,100);const origin=new T.Vector3(12,10,15),look=new T.Vector3(0,1.5,0);camera.position.copy(origin);
  const controls=new OrbitControls(camera,renderer.domElement);controls.target.copy(look);controls.enableDamping=true;controls.enablePan=false;controls.minDistance=2.4;controls.maxDistance=32;controls.minPolarAngle=.45;controls.maxPolarAngle=1.40;controls.update();
- const root=new T.Group();scene.add(root);const replacementParts:T.Object3D[]=[];const reflections:Reflector[]=[];
+ const root=new T.Group();scene.add(root);scene.add(camera);const tapes=createTapeLibrary();const physicalTapes:T.Mesh[]=[];let held:T.Mesh|undefined;let rotation=0;const replacementParts:T.Object3D[]=[];const reflections:Reflector[]=[];
  // A small prefiltered environment provides soft highlights without a live reflection camera.
  const pmrem=new T.PMREMGenerator(renderer);const studio=new RoomEnvironment();const envTarget=pmrem.fromScene(studio,.06);studio.dispose();pmrem.dispose();scene.environment=envTarget.texture;scene.environmentIntensity=.48;
  let composer:EffectComposer|undefined;let bloom:UnrealBloomPass|undefined;
@@ -80,8 +81,13 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  target(-2.0,1.7,-2.58,3.3,2.6,.8,'projects');
  // Freestanding staff picks table and original cover art.
  box(-2.2,.76,.44,2.15,1.03,.78,wood);box(-2.2,1.31,.44,2.28,.12,.92,edge);
- for(let i=0;i<5;i++){const x=-3.03+i*.41;box(x,1.59,.44,.33,.44,.17,palette[(i+2)%palette.length]);box(x,1.62,.53,.24,.27,.013,cream)}
- sign('STAFF PICKS','FEATURED WORK',-2.2,.81,.846,1.72,.45);target(-2.2,1.3,.58,2.3,1.65,1,'projects');
+ box(-2.2,1.49,.20,2.13,.24,.32,wood);
+ for(const [i,p] of tapes.projects.entries()){
+  const row=Math.floor(i/5),o=tapes.get(p);
+  o.position.set(-3.02+(i%5)*.41,1.63+row*.24,row===0?.74:.22);root.add(o);physicalTapes.push(o);
+ }
+ renderer.domElement.dataset.physicalTapes=String(physicalTapes.length);
+ sign('STAFF PICKS','FEATURED WORK',-2.2,.81,.846,1.72,.45);target(-2.2,.80,.58,2.3,1.05,1,'projects');
  // CRT, working-navigation hitbox, analogue deck and screening bench.
  box(.04,.65,-1.95,1.42,.85,.8,wood);box(.04,1.13,-1.95,1.52,.12,.9,edge);
  const crtStart=root.children.length;const tv=box(.04,1.63,-1.95,1.28,.82,.67,cream);box(-.10,1.65,-1.595,.86,.57,.05,dark);box(-.10,1.65,-1.56,.76,.48,.025,tealGlow);
@@ -119,18 +125,26 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  let paused=matchMedia('(prefers-reduced-motion: reduce)').matches,after=false,disposed=false,raf=0,dirty=true;const ray=new T.Raycaster(),pointer=new T.Vector2();let start=[0,0];
  const views:Record<string,[number[],number[]]>={projects:[[2.1,5.3,8.2],[-2,1.25,-1]],screening:[[.8,2.65,1.95],[-.1,1.65,-1.48]],checkout:[[8,5.1,5.8],[2.4,1.2,.6]],about:[[3.65,2.85,3.1],[2.42,1.72,.88]]};
  function select(zone:string){const v=views[zone];if(!v)return;gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);if(paused){camera.position.fromArray(v[0]);controls.target.fromArray(v[1]);controls.update();dirty=true}else{gsap.to(camera.position,{x:v[0][0],y:v[0][1],z:v[0][2],duration:1.15,ease:'power3.inOut',onUpdate:()=>{dirty=true}});gsap.to(controls.target,{x:v[1][0],y:v[1][1],z:v[1][2],duration:1.15,ease:'power3.inOut',onUpdate:()=>{dirty=true}})}}
- function reset(){gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);camera.position.copy(origin);controls.target.copy(look);controls.update();dirty=true}
+ function reset(){closeTape();gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);camera.position.copy(origin);controls.target.copy(look);controls.update();dirty=true}
  function resize(){const w=host.clientWidth,h=host.clientHeight;if(w<1||h<1)return;renderer.setSize(w,h,false);composer?.setSize(w,h);camera.aspect=w/h;camera.fov=w/h<.9?52:38;camera.updateProjectionMatrix();dirty=true}
  const obs=new ResizeObserver(resize);obs.observe(host);resize();
  controls.addEventListener('change',()=>{dirty=true});
  renderer.domElement.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY]});
- function pick(e:PointerEvent){const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);return ray.intersectObjects(targets,false)[0]?.object.userData.zone as string|undefined}
- renderer.domElement.addEventListener('pointermove',e=>{renderer.domElement.style.cursor=pick(e)?'pointer':'grab'});
- renderer.domElement.addEventListener('pointerup',e=>{if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;const zone=pick(e);if(zone)onZone(zone)});
+ function pick(e:PointerEvent){if(held)return;const r=renderer.domElement.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(pointer,camera);return ray.intersectObjects([...physicalTapes,...targets],false)[0]?.object.userData.zone as string|undefined}
+ let lastDragX=0;
+ renderer.domElement.addEventListener('pointerdown',e=>{lastDragX=e.clientX;if(held)renderer.domElement.setPointerCapture(e.pointerId)});
+ function rotateTape(delta:number){if(!held)return;rotation+=delta;held.rotation.y=rotation;renderer.domElement.dataset.tapeAngle=String(Math.round(rotation*180/Math.PI));dirty=true}
+ function inspectTape(id:number){const p=tapes.projects.find(x=>x.id===id);if(!p)return;closeTape();gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);held=tapes.get(p);held.castShadow=false;held.receiveShadow=false;held.position.set(0,.13,-2.7);held.scale.setScalar(2.4);camera.add(held);controls.enabled=false;rotation=0;renderer.domElement.dataset.heldTape=String(id);renderer.domElement.dataset.tapeAngle='0';dirty=true}
+ function closeTape(){if(held){held.removeFromParent();held=undefined}controls.enabled=true;delete renderer.domElement.dataset.heldTape;delete renderer.domElement.dataset.tapeAngle;dirty=true}
+ const loaded=new T.Group();loaded.position.set(-.12,1.18,-1.095);root.add(loaded);let cartridge:T.Mesh|undefined;
+ function loadTape(id:number){const p=tapes.projects.find(x=>x.id===id);if(!p)return;if(cartridge)cartridge.removeFromParent();cartridge=tapes.get(p);cartridge.rotation.x=-Math.PI/2;cartridge.scale.set(.94,.38,.44);cartridge.position.set(0,0,.08);loaded.add(cartridge);renderer.domElement.dataset.loadedTape=String(id);dirty=true}
+ function ejectTape(){cartridge?.removeFromParent();cartridge=undefined;delete renderer.domElement.dataset.loadedTape;dirty=true}
+ renderer.domElement.addEventListener('pointermove',e=>{if(held){if(e.buttons&1){rotateTape((e.clientX-lastDragX)*.012);lastDragX=e.clientX}renderer.domElement.style.cursor='grab';return}renderer.domElement.style.cursor=pick(e)?'pointer':'grab'});
+ renderer.domElement.addEventListener('pointerup',e=>{if(held)return;if(Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;const zone=pick(e);if(zone)onZone(zone)});
  let lastAmbient=0;function tick(time:number){if(disposed)return;raf=requestAnimationFrame(tick);if(document.hidden)return;controls.update();if(!paused&&time-lastAmbient>=50){lastAmbient=time;cat.position.x=-.55+Math.sin(time*.0005)*.32;tail.rotation.z=.9+Math.sin(time*.003)*.18;dirty=true}if(dirty){if(composer){renderer.info.autoReset=false;renderer.info.reset();composer.render();renderer.domElement.dataset.triangles=String(renderer.info.render.triangles);renderer.info.autoReset=true}else{renderer.render(scene,camera);renderer.domElement.dataset.triangles=String(renderer.info.render.triangles)}dirty=false}}
  renderer.domElement.dataset.assetState='fallback';
  const modelURL=new URL(import.meta.env.BASE_URL+'models/storefront.glb',document.baseURI).href;
  new GLTFLoader().load(modelURL,gltf=>{if(disposed)return;gltf.scene.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=true;o.receiveShadow=true;for(const m of (Array.isArray(o.material)?o.material:[o.material])){if(m instanceof T.MeshStandardMaterial){m.envMapIntensity=.6;const n=m.name.toLowerCase();if(n.includes('canvas'))surfaces.apply(m,'canvas',.018);else if(n.includes('enamel'))surfaces.apply(m,'enamel',.009)}}}});root.add(gltf.scene);for(const part of replacementParts)part.removeFromParent();renderer.domElement.dataset.assetState='authored';dirty=true},undefined,()=>{renderer.domElement.dataset.assetState='fallback';dirty=true});
- raf=requestAnimationFrame(tick);renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;cancelAnimationFrame(raf);obs.disconnect();controls.dispose();composer?.dispose();envTarget.dispose();surfaces.dispose();shade.dispose();television.dispose();computer.dispose();for(const r of reflections)r.dispose();gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);renderer.domElement.remove();host.dispatchEvent(new Event('worldlost'))});
- return {select,reset,showScreen(label:string,title:string,body:string,footer:string){television.show(label,title,body,footer);renderer.domElement.dataset.screenTitle=title;dirty=true},showComputer(label:string,title:string,body:string,footer:string){computer.show(label,title,body,footer);renderer.domElement.dataset.computerTitle=title;dirty=true},setPaused(v:boolean){paused=v;controls.enableDamping=!v;if(v){gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target)}dirty=true},setNight(v:boolean){after=v;scene.background=new T.Color(after?0x111f1b:0x23332a);scene.environmentIntensity=after?.35:.48;hemi.intensity=after?.7:2;key.intensity=after?1.15:3.2;fill.intensity=after?2.1:1.8;lamps.forEach(l=>l.intensity=after?24:14);if(bloom)bloom.strength=after?.42:.23;dirty=true}};
+ raf=requestAnimationFrame(tick);renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();disposed=true;cancelAnimationFrame(raf);obs.disconnect();controls.dispose();composer?.dispose();envTarget.dispose();surfaces.dispose();shade.dispose();television.dispose();computer.dispose();tapes.dispose();for(const r of reflections)r.dispose();gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target);renderer.domElement.remove();host.dispatchEvent(new Event('worldlost'))});
+ return {select,reset,inspectTape,rotateTape,closeTape,loadTape,ejectTape,showScreen(label:string,title:string,body:string,footer:string){television.show(label,title,body,footer);renderer.domElement.dataset.screenTitle=title;dirty=true},showComputer(label:string,title:string,body:string,footer:string){computer.show(label,title,body,footer);renderer.domElement.dataset.computerTitle=title;dirty=true},setPaused(v:boolean){paused=v;controls.enableDamping=!v;if(v){gsap.killTweensOf(camera.position);gsap.killTweensOf(controls.target)}dirty=true},setNight(v:boolean){after=v;scene.background=new T.Color(after?0x111f1b:0x23332a);scene.environmentIntensity=after?.35:.48;hemi.intensity=after?.7:2;key.intensity=after?1.15:3.2;fill.intensity=after?2.1:1.8;lamps.forEach(l=>l.intensity=after?24:14);if(bloom)bloom.strength=after?.42:.23;dirty=true}};
 }
