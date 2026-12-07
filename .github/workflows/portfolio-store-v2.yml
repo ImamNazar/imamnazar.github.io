@@ -10,7 +10,7 @@ permissions:
 jobs:
   prototype:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: portfolio-store-v2
@@ -20,6 +20,14 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - name: Install Blender
+        run: sudo apt-get update -qq && sudo apt-get install -y blender
+      - name: Generate original architectural assets
+        run: |
+          mkdir -p art/generated public/models
+          blender -b -t 2 --python-exit-code 1 --python art/build_storefront.py -- art/generated/storefront.glb
+          test -s art/generated/storefront.glb
+          cp art/generated/storefront.glb public/models/
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: node smoke.mjs
@@ -29,6 +37,11 @@ jobs:
           name: portfolio-store-v2-browser-previews
           path: portfolio-store-v2/test-artifacts/*.png
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: portfolio-store-v2-authored-assets
+          path: portfolio-store-v2/art/generated/
       - uses: actions/upload-artifact@v4
         if: success()
         with:
