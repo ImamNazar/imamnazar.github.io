@@ -16,3 +16,6 @@ npm run build
 The workflow retains storefront-source.blend and storefront.glb as downloadable artifacts. GLB loading replaces only the relevant fallback geometry after successful parsing; missing models leave the procedural version intact. The Blender generation is not yet visually verified.
 ## Acceptance gates
 Inspect actual rendered screenshots; verify original handcrafted asset production and art direction; implement accessible equivalent of all v1 interactions; verify source links, content and credentials; real device and cross-browser tests; measured performance; approve root deployment and rollback. Do not merge or deploy until approved.
+
+## 2.3 cinematic and diegetic interface
+Desktop uses a low-resolution planar reflector on the exposed sidewalk, in addition to prefiltered environment lighting and bloom. Compact viewports omit the extra reflection pass. Original canvas-generated phosphor textures display the active screening chapter and staff/checkout data on actual scene meshes. The optional Watch on store TV mode exposes accessible chapter controls without a modal; full case studies remain in HTML. These are project text presentations, not recorded videos. Full baked lighting, custom interior art and verified real-device performance are still outstanding.
