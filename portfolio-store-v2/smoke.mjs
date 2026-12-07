@@ -12,6 +12,7 @@ try{
   await page.goto('http://127.0.0.1:4173/');
   await page.waitForSelector('canvas[data-triangles]');
   await page.waitForSelector('canvas[data-asset-state="authored"]',{timeout:30000});
+  await page.waitForSelector('canvas[data-floor-lighting="baked-ao"]',{timeout:30000});
   const quality=await page.locator('canvas').getAttribute('data-quality');
   assert.equal(quality,width<=650||height<=500?'efficient':'cinematic');
   assert.equal(await page.locator('canvas').getAttribute('data-reflection'),quality==='cinematic'?'planar':'environment');
@@ -137,8 +138,9 @@ try{
  await living.close();console.log('PASS opt-in audio and pause/resume ambient motion');
  const missing=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await missing.route('**/models/storefront.glb',route=>route.abort());
+ await missing.route('**/models/floor-ao.png',route=>route.abort());
  await missing.goto('http://127.0.0.1:4173/');
- await missing.waitForSelector('canvas[data-triangles][data-asset-state="fallback"]');
+ await missing.waitForSelector('canvas[data-triangles][data-asset-state="fallback"][data-floor-lighting="contact-fallback"]');
  await missing.locator('#catalogue').click();assert.equal(await missing.locator('.case').count(),10);
  await missing.close();console.log('PASS missing authored asset fallback');
  const page=await browser.newPage({viewport:{width:390,height:844}});
