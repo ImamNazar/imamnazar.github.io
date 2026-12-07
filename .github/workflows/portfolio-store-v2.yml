@@ -28,6 +28,9 @@ jobs:
           PYTHONPATH=/usr/lib/python3/dist-packages blender -b -t 2 --python-use-system-env --python-exit-code 1 --python art/build_storefront.py -- art/generated/storefront.glb
           test -s art/generated/storefront.glb
           cp art/generated/storefront.glb public/models/
+          python3 art/bake_floor_ao.py art/generated/floor-ao.png
+          test -s art/generated/floor-ao.png
+          cp art/generated/floor-ao.png public/models/
       - run: npm run build
       - run: npx playwright install --with-deps chromium firefox webkit
       - run: node smoke.mjs
