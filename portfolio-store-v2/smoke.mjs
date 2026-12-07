@@ -12,6 +12,9 @@ try{
   await page.goto('http://127.0.0.1:4173/');
   await page.waitForSelector('canvas[data-triangles]');
   await page.waitForSelector('canvas[data-asset-state="authored"]',{timeout:30000});
+  const quality=await page.locator('canvas').getAttribute('data-quality');
+  assert.equal(quality,width<=650||height<=500?'efficient':'cinematic');
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const n=Number(await page.locator('canvas[data-triangles]').getAttribute('data-triangles'));assert.ok(n>1000,'Rendered scene should contain substantial geometry');
   assert.ok(await page.locator('.world').evaluate(e=>e.classList.contains('ready')));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -36,7 +39,7 @@ try{
   await page.locator('#close').click();
   await page.locator('#light').click();assert.equal(await page.locator('#light').getAttribute('aria-pressed'),'true');
   await page.locator('#reset').click();await page.screenshot({path:out+'/night-'+width+'.png'});
-  assert.deepEqual(errors,[]);await page.close();console.log('PASS '+width+'x'+height);
+  assert.deepEqual(errors,[]);await page.close();console.log('PASS '+width+'x'+height+' quality='+quality+' render triangles='+n);
  }
  const missing=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await missing.route('**/models/storefront.glb',route=>route.abort());
