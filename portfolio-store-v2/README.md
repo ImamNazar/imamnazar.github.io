@@ -25,3 +25,6 @@ All ten project records have individually raycastable VHS jackets on a two-tier 
 
 ## 2.5 living world
 The authored projector reel pieces are re-parented to two axles, the cat has a short procedural patrol and stepping cycle, and deck insertion interpolates the cartridge position. Reduced-motion and manual pause stop ambient movement. Original synthesized sound is muted by default; enabling requires a user gesture, and hidden tabs are muted. Two optional physical discoveries are also reachable through the accessible staff profile, with local-only discovery progress. These new paths are awaiting CI and visual verification; this is not a full rigged animation or recorded soundscape.
+
+## 2.7 Collector's Edition visual pass
+Reviewed actual 2.5 browser screenshots (desktop and mobile). Refined entrance camera elevation, toned down lighting exposure, added three original fictional film posters and a patterned runner, decorative bench and props, replaced the rectangular reflector with an irregular puddle silhouette, and separated the mobile scene status from the navigation dock. New smoke checks gate navigation overlap and utility overflow. These refinements are not yet visually verified. True baked lightmaps and fully custom architecture remain outstanding.
