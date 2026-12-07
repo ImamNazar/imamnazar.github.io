@@ -17,6 +17,11 @@ try{
   assert.equal(await page.locator('canvas').getAttribute('data-reflection'),quality==='cinematic'?'planar':'environment');
   assert.equal(await page.locator('canvas').getAttribute('data-display'),'ready');
   assert.equal(await page.locator('canvas').getAttribute('data-physical-tapes'),'10');
+  assert.equal(await page.locator('canvas').getAttribute('data-interior-art'),'3 posters and runner');
+  const statusBox=await page.locator('.scene-status').boundingBox(),dockBox=await page.locator('.dock').boundingBox();
+  assert.ok(statusBox.y+statusBox.height<=dockBox.y+1,'Scene status must not overlap navigation');
+  const utilityBox=await page.locator('.utilities').boundingBox();
+  assert.ok(utilityBox.x>=0&&utilityBox.x+utilityBox.width<=width+1,'Utility controls must fit viewport');
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const n=Number(await page.locator('canvas[data-triangles]').getAttribute('data-triangles'));assert.ok(n>1000,'Rendered scene should contain substantial geometry');
   assert.ok(await page.locator('.world').evaluate(e=>e.classList.contains('ready')));
