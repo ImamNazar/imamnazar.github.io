@@ -11,6 +11,7 @@ try{
   const errors=[];page.on('pageerror',e=>errors.push(String(e)));
   await page.goto('http://127.0.0.1:4173/');
   await page.waitForSelector('canvas[data-triangles]');
+  await page.waitForSelector('canvas[data-asset-state="authored"]',{timeout:30000});
   const n=Number(await page.locator('canvas[data-triangles]').getAttribute('data-triangles'));assert.ok(n>1000,'Rendered scene should contain substantial geometry');
   assert.ok(await page.locator('.world').evaluate(e=>e.classList.contains('ready')));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
@@ -37,6 +38,12 @@ try{
   await page.locator('#reset').click();await page.screenshot({path:out+'/night-'+width+'.png'});
   assert.deepEqual(errors,[]);await page.close();console.log('PASS '+width+'x'+height);
  }
+ const missing=await browser.newPage({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await missing.route('**/models/storefront.glb',route=>route.abort());
+ await missing.goto('http://127.0.0.1:4173/');
+ await missing.waitForSelector('canvas[data-triangles][data-asset-state="fallback"]');
+ await missing.locator('#catalogue').click();assert.equal(await missing.locator('.case').count(),10);
+ await missing.close();console.log('PASS missing authored asset fallback');
  const page=await browser.newPage({viewport:{width:390,height:844}});
  await page.addInitScript(()=>{const orig=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(type,...args){if(type==='webgl2'||type==='webgl')return null;return orig.call(this,type,...args)}});
  await page.goto('http://127.0.0.1:4173/');
