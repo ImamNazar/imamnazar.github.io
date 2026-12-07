@@ -24,6 +24,13 @@ try{
   assert.ok(utilityBox.x>=0&&utilityBox.x+utilityBox.width<=width+1,'Utility controls must fit viewport');
   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   const n=Number(await page.locator('canvas[data-triangles]').getAttribute('data-triangles'));assert.ok(n>1000,'Rendered scene should contain substantial geometry');
+  const batched=Number(await page.locator('canvas').getAttribute('data-batched-meshes'));
+  const batches=Number(await page.locator('canvas').getAttribute('data-static-batches'));
+  const calls=Number(await page.locator('canvas').getAttribute('data-draw-calls'));
+  assert.ok(batched>=400,'Expected at least 400 static instances');
+  assert.ok(batches>0&&batches<30,'Expected compact material batches');
+  assert.ok(calls>0&&calls<(quality==='cinematic'?1800:750),'Rendering draw-call budget exceeded: '+calls);
+  console.log('RENDER METRICS '+width+'x'+height+' '+JSON.stringify({batched,batches,calls,triangles:n}));
   assert.ok(await page.locator('.world').evaluate(e=>e.classList.contains('ready')));
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   assert.equal(await page.locator('#motion').isDisabled(),true);
