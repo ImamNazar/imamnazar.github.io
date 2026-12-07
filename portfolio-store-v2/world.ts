@@ -58,11 +58,11 @@ export function createWorld(host:HTMLElement,onZone:(zone:string)=>void){
  sign('STAFF PICKS','FEATURED WORK',-2.2,.81,.846,1.72,.45);target(-2.2,1.3,.58,2.3,1.65,1,'projects');
  // CRT, working-navigation hitbox, analogue deck and screening bench.
  box(.04,.65,-1.95,1.42,.85,.8,wood);box(.04,1.13,-1.95,1.52,.12,.9,edge);
- const tv=box(.04,1.63,-1.95,1.28,.82,.67,cream);box(-.10,1.65,-1.595,.86,.57,.05,dark);box(-.10,1.65,-1.56,.76,.48,.025,tealGlow);
+ const crtStart=root.children.length;const tv=box(.04,1.63,-1.95,1.28,.82,.67,cream);box(-.10,1.65,-1.595,.86,.57,.05,dark);box(-.10,1.65,-1.56,.76,.48,.025,tealGlow);
  for(let i=0;i<6;i++)box(-.1,1.45+i*.077,-1.54,.72,.009,.008,dark);
  for(let i=0;i<2;i++){let knob=cylinder(.51,1.56+i*.23,-1.55,.067,.045,wood);knob.rotation.x=Math.PI/2}
  box(.04,1.18,-1.42,1.19,.13,.50,dark);box(-.12,1.18,-1.16,.65,.025,.008,wood);
- sign('NOW PLAYING','PRESS PLAY',.04,2.22,-1.58,1.36,.38);target(.04,1.65,-1.45,1.5,1.5,.8,'screening');
+ replacementParts.push(...root.children.slice(crtStart));sign('NOW PLAYING','PRESS PLAY',.04,2.22,-1.58,1.36,.38);target(.04,1.65,-1.45,1.5,1.5,.8,'screening');
  // Checkout counter with computer, receipt book, lamp and vintage sign.
  box(2.56,.78,.73,2.3,1.09,.9,wood);box(2.56,1.37,.73,2.46,.15,1.02,edge);
  for(let i=0;i<12;i++)box(1.54+i*.185,.76,1.20,.035,.97,.03,edge);
