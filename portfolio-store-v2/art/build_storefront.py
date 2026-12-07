@@ -120,6 +120,38 @@ cylinder('Lens glass',px+.57,py+.24,pz,.112,.012,glass,'x')
 # A pair of articulated feet and an embossed serial plaque.
 for x in (-.25,.25):box('Rubber mounting foot',px+x,py+.06,pz,.19,.08,.44,rubber,.025)
 box('Serial plaque',px,py+.16,pz+.247,.31,.065,.012,brass,.005)
+# Analogue CRT: rounded cabinet, thick screen bezel, convex tube, control panel.
+ivory=mat('Warm CRT ABS plastic',(.53,.43,.29),.58)
+screen=mat('Phosphor glass',(.11,.27,.19),.18,.12,.28)
+bezel=mat('Smoked graphite bezel',(.045,.067,.051),.46)
+cab=box('CRT main cabinet',.04,1.63,-1.95,1.28,.82,.67,ivory,.12)
+box('CRT inset bezel',-.10,1.65,-1.585,.92,.63,.09,bezel,.085)
+# A superellipse gives the cathode-ray tube its rounded rectangular shape.
+verts=[(-.10,1.65,-1.482)];faces=[];rings=7;segments=48
+for r in range(1,rings+1):
+    k=r/rings
+    for i in range(segments):
+        a=2*pi*i/segments;ca=cos(a);sa=sin(a)
+        q=(abs(ca)**4+abs(sa)**4)**(-.25)
+        verts.append((-.10+.415*ca*q*k,1.65+.255*sa*q*k,-1.548+.066*(1-k*k)))
+for i in range(segments):faces.append((0,1+i,1+(i+1)%segments))
+for r in range(1,rings):
+    a=1+(r-1)*segments;b=1+r*segments
+    for i in range(segments):j=(i+1)%segments;faces.append((a+i,b+i,b+j,a+j))
+o=mesh('Convex CRT glass',verts,faces,screen)
+for p in o.data.polygons:p.use_smooth=True
+box('CRT control panel',.49,1.65,-1.595,.23,.63,.045,ivory,.035)
+for y in (1.82,1.64):
+    cylinder('Tuning knob surround',.49,y,-1.556,.075,.045,bezel,'z')
+    cylinder('Tuning knob',.49,y,-1.523,.052,.035,brass,'z')
+    box('Tuning marker',.49,y+.022,-1.503,.012,.025,.008,cream,.002)
+for i in range(5):box('Speaker grille',.49,1.45+i*.019,-1.562,.14,.008,.01,bezel,.002)
+for i in range(9):box('Rear cabinet vent',-.48+i*.12,1.94,-2.07,.045,.014,.23,bezel,.004)
+box('CRT pedestal foot',.04,1.21,-1.95,1.01,.06,.50,bezel,.025)
+box('VCR enclosure',.04,1.18,-1.42,1.19,.13,.50,black,.025)
+box('Cassette slot',-.12,1.188,-1.158,.66,.049,.014,rubber,.009)
+box('VCR display',.43,1.194,-1.157,.20,.043,.012,screen,.004)
+for i in range(4):box('Deck key',-.39+i*.16,1.149,-1.15,.10,.015,.018,steel,.003)
 # Convert text and curves into meshes for predictable glTF export.
 bpy.ops.object.select_all(action='SELECT')
 bpy.ops.object.convert(target='MESH')
