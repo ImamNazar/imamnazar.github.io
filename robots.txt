@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /portfolio-store-v2/
+Sitemap: https://imamnazar.github.io/sitemap.xml
